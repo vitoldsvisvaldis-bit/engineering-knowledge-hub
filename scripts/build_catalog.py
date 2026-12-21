@@ -57,7 +57,7 @@ def safe_snapshot(owner, repo, commit_sha, path, allowed_extensions):
     if len(payload) > MAX_CONTENT_BYTES: return None
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(payload)
-    rel = target.relative_to(ROOT).as_posix()
+    rel = "/".join(quote(part, safe="") for part in target.relative_to(ROOT).parts)
     return rel
 
 def main():
