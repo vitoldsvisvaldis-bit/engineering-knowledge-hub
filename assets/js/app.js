@@ -117,7 +117,7 @@ function openTarget(target){
  if(v.startsWith("file:")){const k=v.slice(5),f=state.files.find(x=>x.owner+"/"+x.repo+"/"+x.path===k);if(f)openFile(f);else setStatus("File not in public index: "+k);return;}
  const n=findNote(v);if(n)openNote(n);else setStatus("Unresolved wiki link: "+v);
 }
-function createTab(id,title,type,ref){let t=state.tabs.find(x=>x.id===id);if(!t){t={id,title,type,ref};state.tabs.push(t);}state.activeId=id;return t;}
+function createTab(id,title,type,ref){const previous=byId(state.activeId);if(previous&&previous.id!==id){previous.scrollTop=$("#document-content").scrollTop();}let t=state.tabs.find(x=>x.id===id);if(!t){t={id,title,type,ref};state.tabs.push(t);}state.activeId=id;return t;}
 function sourceField(label,value){return '<div class="source-field"><span>'+esc(label)+'</span><strong>'+esc(value||"Not recorded")+'</strong></div>';}
 function backlinksFor(d){
  if(!d||d.type!=="note")return [];
