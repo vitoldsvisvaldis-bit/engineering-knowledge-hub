@@ -242,3 +242,14 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
  .page-scroll-button{width:29px;height:29px}
  .document-content{scrollbar-gutter:auto;padding-bottom:80px}
 }
+
+/* Mermaid diagrams: readable, scrollable, source-preserving */
+.mermaid-container{margin:22px 0 26px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#151922;overflow:hidden}
+.mermaid-container>.mermaid{width:100%;min-height:80px;overflow-x:auto;overflow-y:hidden;text-align:center;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.mermaid-container .mermaid svg{display:block;max-width:100%;height:auto;margin:0 auto}
+.mermaid-container .mermaid svg[width]{max-width:100%}
+.diagram-source{margin-top:12px;border-top:1px solid var(--line);padding-top:9px;color:var(--muted);font-size:12px}
+.diagram-source summary{cursor:pointer;user-select:none}
+.diagram-source pre{max-height:420px;overflow:auto;margin:10px 0 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:#101319;color:var(--text);white-space:pre}
+.diagram-error{margin:10px 0 0;padding:9px 11px;border-left:3px solid #bd8650;background:#29231d;color:#e5c7a6;font-size:12px}
+@media(max-width:620px){.mermaid-container{margin:16px -4px;padding:9px}.mermaid-container>.mermaid{text-align:left}.mermaid-container .mermaid svg{max-width:none;min-width:100%;margin:0}.diagram-source pre{font-size:11px}}
