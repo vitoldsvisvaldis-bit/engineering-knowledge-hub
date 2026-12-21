@@ -195,3 +195,9 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 #document-content{touch-action:pan-y;overscroll-behavior:contain}
 @media(max-width:620px){.tab-strip{gap:5px;padding-inline:9px}.tab{min-width:132px}.workspace.mobile-nav-open .notebook,.workspace.mobile-overview-open .notebook{min-width:0}}
 @media(prefers-reduced-motion:reduce){.tab-strip{scroll-behavior:auto}}
+
+/* Backdrop makes the remaining center area an explicit tap-to-dismiss target. */
+@media(max-width:620px){
+ .workspace.mobile-nav-open::after,.workspace.mobile-overview-open::after{content:"";position:absolute;z-index:30;inset:0;background:rgba(5,7,11,.42)}
+ .workspace.mobile-nav-open .left-sidebar,.workspace.mobile-overview-open .right-sidebar{z-index:35}
+}
