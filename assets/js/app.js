@@ -75,6 +75,8 @@ function rawFileUrl(f){
  const path=String(f.path||"").split("/").map(encodeURIComponent).join("/");
  return "https://raw.githubusercontent.com/"+encodeURIComponent(f.owner)+"/"+encodeURIComponent(f.repo)+"/"+encodeURIComponent(f.source_commit)+"/"+path;
 }
+function fileOpenUrl(f){const snapshot=snapshotUrl(f);return snapshot?snapshot.href:rawFileUrl(f);}
+function fileLinkAttrs(f,index){return ' href="'+esc(fileOpenUrl(f))+'" data-open-file-index="'+index+'" target="_blank" rel="noopener noreferrer"';}
 function renderFile(f){
  const ext=String(f.extension||"").toLowerCase(),resolved=snapshotUrl(f),url=resolved?resolved.href:"";
  const isHtml=(ext==="html"||ext==="htm")&&!!url;
@@ -108,7 +110,7 @@ async function loadHtmlPreview(f){
   if(stateNode)stateNode.textContent="Preview ready · isolated · page-height scrolling";
   setFileStatus(f,"HTML snapshot loaded · "+bytes(new Blob([source]).size));
  }catch(e){
-  if(frame.isConnected&&stateNode)stateNode.textContent="Preview unavailable: "+e.message;
+  if(frame.isConnected&&stateNode)stateNode.innerHTML='Preview unavailable: '+esc(e.message)+' · <a href="'+esc(rawFileUrl(f))+'" target="_blank" rel="noopener noreferrer">Open original HTML ↗</a>';
   if(code.isConnected)code.textContent="Unable to load HTML source: "+e.message;
   setFileStatus(f,"HTML snapshot load failed · "+e.message);
  }
@@ -142,7 +144,7 @@ async function loadFileBody(f){
  }catch(e){
   if(ext==="svg"&&svgSource&&svgSource.isConnected)svgSource.textContent="Unable to load SVG source: "+e.message;
   else if(mermaidNode&&mermaidNode.isConnected){mermaidNode.textContent="Mermaid source could not be loaded.";const box=mermaidNode.closest(".mermaid-container");if(box&&!box.querySelector(".diagram-error")){const p=document.createElement("p");p.className="diagram-error";p.textContent="Unable to load diagram source: "+e.message;box.appendChild(p);}}
-  else if(target&&target.isConnected)target.textContent="Unable to load snapshot: "+e.message;
+  else if(target&&target.isConnected)target.outerHTML='<div class="snapshot-error">Snapshot unavailable: '+esc(e.message)+' · <a href="'+esc(rawFileUrl(f))+'" target="_blank" rel="noopener noreferrer">Open original file ↗</a></div>';
   setFileStatus(f,"Snapshot load failed · "+e.message);
  }
 }
@@ -153,10 +155,10 @@ function renderHome(){
 }
 function renderNotes(){return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">KNOWLEDGE PAGES</span></div><h1>Wiki notes</h1><p class="doc-description">Curated engineering context, architecture decisions and research methodology maintained alongside the public index.</p><div class="home-grid">'+state.notes.map(n=>'<button class="home-card" type="button" data-open-note="'+esc(n.path)+'"><span class="card-kicker">WIKI NOTE</span><h3>'+esc(noteTitle(n))+'</h3><p>'+esc(n.path)+'</p></button>').join("")+'</div></article>';}
 function renderRepositories(){return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">SOURCE REGISTRY</span></div><h1>Repositories</h1><p class="doc-description">Verified-public GitHub repositories registered in this deployment.</p><div class="repo-list">'+state.repositories.map(r=>'<button class="repo-row" type="button" data-open-repo="'+esc(repoId(r))+'"><span class="repo-icon">◫</span><span class="repo-row-main"><strong>'+esc(r.owner+"/"+r.name)+'</strong><span>'+Number(r.files||0).toLocaleString()+' files · '+Number(r.directories||0).toLocaleString()+' directories · '+esc(r.default_branch||"default branch")+'</span></span><span class="repo-row-count">Open →</span></button>').join("")+'</div></article>';}
-function renderFiles(){return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">ARTIFACT INDEX</span></div><h1>Indexed files</h1><p class="doc-description">Commit-pinned files discovered in public repositories.</p><div class="repo-list">'+state.files.map((f,i)=>'<button class="repo-row" type="button" data-open-file-index="'+i+'"><span class="repo-icon">▧</span><span class="repo-row-main"><strong>'+esc(f.path)+'</strong><span>'+esc(f.owner+"/"+f.repo)+' · '+esc(f.category)+' · '+esc(bytes(f.size_bytes))+'</span></span><span class="repo-row-count">'+(f.content_available?"Snapshot":"Metadata")+'</span></button>').join("")+'</div></article>';}
+function renderFiles(){return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">ARTIFACT INDEX</span></div><h1>Indexed files</h1><p class="doc-description">Commit-pinned files discovered in public repositories.</p><div class="repo-list">'+state.files.map((f,i)=>'<a class="repo-row"'+fileLinkAttrs(f,i)+'><span class="repo-icon">▧</span><span class="repo-row-main"><strong>'+esc(f.path)+'</strong><span>'+esc(f.owner+"/"+f.repo)+' · '+esc(f.category)+' · '+esc(bytes(f.size_bytes))+'</span></span><span class="repo-row-count">'+(f.content_available?"Open":"Source ↗")+'</span></a>').join("")+'</div></article>';}
 function renderRepository(r){
  const files=state.files.filter(f=>f.owner===r.owner&&f.repo===r.name);
- const rows=files.slice(0,160).map(f=>'<button class="repo-row" type="button" data-open-file-index="'+state.files.indexOf(f)+'"><span class="repo-icon">▧</span><span class="repo-row-main"><strong>'+esc(f.path)+'</strong><span>'+esc(f.category)+' · '+esc(bytes(f.size_bytes))+'</span></span><span class="repo-row-count">'+(f.content_available?"Read":"Indexed")+'</span></button>').join("");
+ const rows=files.slice(0,160).map(f=>'<a class="repo-row"'+fileLinkAttrs(f,state.files.indexOf(f))+'><span class="repo-icon">▧</span><span class="repo-row-main"><strong>'+esc(f.path)+'</strong><span>'+esc(f.category)+' · '+esc(bytes(f.size_bytes))+'</span></span><span class="repo-row-count">'+(f.content_available?"Read":"Source ↗")+'</span></a>').join("");
  return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">PUBLIC REPOSITORY</span><span>·</span><span>'+esc(r.default_branch||"default branch")+'</span></div><h1>'+esc(r.owner+"/"+r.name)+'</h1><p class="doc-description">Repository inventory at the indexed source revision. The upstream GitHub repository remains authoritative.</p><div class="doc-meta"><span class="meta-chip">'+Number(r.files||0).toLocaleString()+' files</span><span class="meta-chip">'+Number(r.directories||0).toLocaleString()+' directories</span><span class="meta-chip">Verified public</span></div><div class="callout"><div class="callout-title">Source identity</div><p>Tree SHA: <code>'+esc(r.tree_sha||"unavailable")+'</code></p><p>Commit SHA: <code>'+esc(r.commit_sha||"unavailable")+'</code></p><p><a href="https://github.com/'+encodeURIComponent(r.owner)+'/'+encodeURIComponent(r.name)+'" target="_blank" rel="noopener noreferrer">Open upstream repository ↗</a></p></div><h2>Indexed files ('+files.length+')</h2><div class="repo-list">'+(rows||'<div class="empty-state">No file records found.</div>')+'</div>'+(files.length>160?'<p class="muted-small">Showing first 160 entries. Use global search for other paths.</p>':"")+'</article>';
 }
 function findNote(target){
@@ -228,7 +230,7 @@ function renderRepoTree(){
  $("#repo-count").textContent=state.repositories.length;
  $("#repository-tree").innerHTML=state.repositories.map(r=>{
   const key=r.owner+"/"+r.name,items=state.files.filter(f=>f.owner===r.owner&&f.repo===r.name);
-  const children=items.slice(0,80).map(f=>'<button class="tree-item" type="button" data-open-file-index="'+state.files.indexOf(f)+'" title="'+esc(f.path)+'"><span class="tree-glyph">·</span><span class="tree-name">'+esc(f.path)+'</span></button>').join("");
+  const children=items.slice(0,80).map(f=>'<a class="tree-item"'+fileLinkAttrs(f,state.files.indexOf(f))+' title="'+esc(f.path)+'"><span class="tree-glyph">·</span><span class="tree-name">'+esc(f.path)+'</span></a>').join("");
   return '<div class="repo-tree-group"><button class="tree-item repo-tree-toggle" type="button" data-toggle-repo="'+esc(key)+'"><span class="tree-toggle">▸</span><span class="tree-glyph">◫</span><span class="tree-name">'+esc(r.name)+'</span><span class="nav-count">'+items.length+'</span></button><div class="tree-nested" data-repo-children="'+esc(key)+'"><button class="tree-item" type="button" data-open-repo="'+esc(repoId(r))+'"><span class="tree-glyph">↗</span><span class="tree-name">Repository overview</span></button>'+children+(items.length>80?'<span class="tree-loading">First 80 files · use search for more</span>':"")+'</div></div>';
  }).join("")||'<div class="tree-loading">No public repositories.</div>';
 }
@@ -260,10 +262,10 @@ async function init(){
  }catch(e){console.error("[EKH startup]",e);$("#document-content").innerHTML='<div class="fatal-state">Workspace initialization failed: '+esc(e.message)+'</div>';setStatus("Startup error · "+e.message);}
 }
 document.addEventListener("click",event=>{
- const t=event.target;
+ const t=event.target instanceof Element?event.target:event.target&&event.target.parentElement;if(!t)return;
  const n=t.closest("[data-open-note]");if(n){const x=state.notes.find(v=>v.path===n.dataset.openNote);if(x)openNote(x);return;}
  const r=t.closest("[data-open-repo]");if(r){const key=r.dataset.openRepo.replace(/^repo:/,""),x=state.repositories.find(v=>v.owner+"/"+v.name===key);if(x)openRepository(x);return;}
- const f=t.closest("[data-open-file-index]");if(f){const x=state.files[Number(f.dataset.openFileIndex)];if(x)openFile(x);return;}
+ const f=t.closest("[data-open-file-index]");if(f){const x=state.files[Number(f.dataset.openFileIndex)];if(x){event.preventDefault();openFile(x);}return;}
  const w=t.closest("[data-target]");if(w){openTarget(w.dataset.target);return;}
  const v=t.closest("[data-view]");if(v){renderView(v.dataset.view);return;}
  const g=t.closest("[data-toggle-repo]");if(g){const key=g.dataset.toggleRepo,child=[...document.querySelectorAll("[data-repo-children]")].find(x=>x.dataset.repoChildren===key);if(child){const open=child.classList.toggle("expanded");g.querySelector(".tree-toggle").textContent=open?"▾":"▸";}return;}
