@@ -33,7 +33,7 @@ def main():
     assert "function htmlRedirectTarget(source)" in app, "HTML redirect stubs must resolve to their actual published target"
     assert 'widget_ddf92369-f8a3-43c7-8e5b-8f9096c6ecb3.html"?"lighting"' in app and 'widget_f6456780-e6ab-4678-af2f-4ae0afdb8312.html"?"climate"' in app, "Lighting and climate aliases must select their matching unified module"
     assert "function normalizeHtmlPreviewSource(source)" in app, "Malformed HTML head/style wrappers must be repaired in preview"
-    assert 'frame.style.setProperty("height",Math.max(360,Math.min(h,15000))+"px","important")' in app and 'frame.style.setProperty("max-height","none","important")' in app, "HTML preview height must override legacy CSS limits for outer-page scrolling"
+    assert 'if(Number.isFinite(h)&&h>0){frame.style.setProperty("height",Math.max(360,Math.min(h,15000))+"px","important");frame.style.setProperty("max-height","none","important");}' in app, "HTML preview height must override legacy CSS limits for outer-page scrolling"
     assert '<a class="repo-row"' in app and '<a class="tree-item"' in app
     assert ' href="' in app and 'target="_blank"' in app
     assert 'document.documentElement.dataset.ekhAppLoaded = "true";' in app
