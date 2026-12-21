@@ -49,11 +49,34 @@ function renderMarkdown(source){
 }
 function bytes(n){if(n==null)return "size n/a";if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";return (n/1048576).toFixed(2)+" MB";}
 function renderNote(n){return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">WIKI NOTE</span><span>·</span><span>Hub-managed Markdown</span></div><h1>'+esc(noteTitle(n))+'</h1><div class="doc-meta"><span class="meta-chip">Markdown</span><span class="meta-chip">'+esc(n.path)+'</span><span class="meta-chip">Versioned in EKH</span></div>'+renderMarkdown(n.content)+'<div class="doc-footer">Wiki page · '+esc(n.path)+' · Versioned in the EKH repository</div></article>';}
+function rawFileUrl(f){
+ const path=String(f.path||"").split("/").map(encodeURIComponent).join("/");
+ return "https://raw.githubusercontent.com/"+encodeURIComponent(f.owner)+"/"+encodeURIComponent(f.repo)+"/"+encodeURIComponent(f.source_commit)+"/"+path;
+}
 function renderFile(f){
  const ext=String(f.extension||"").toLowerCase(),url=f.content_url?new URL(f.content_url,document.baseURI).toString():"";
- let body=!f.content_available||!url?'<div class="empty-state">This file is indexed but no public in-page snapshot is available.</div>':["png","jpg","jpeg","gif","webp","avif"].includes(ext)?'<img src="'+esc(url)+'" alt="'+esc(f.path)+'">':ext==="pdf"?'<iframe class="viewer-frame" src="'+esc(url)+'" title="'+esc(f.path)+'"></iframe>':ext==="html"||ext==="htm"?'<div class="html-preview-tools"><a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Open page in new tab ↗</a><span>Isolated preview · scripts sandboxed</span></div><iframe class="viewer-frame html-preview-frame" sandbox="allow-scripts allow-forms allow-popups" src="'+esc(url)+'" title="Preview: '+esc(f.path)+'" loading="lazy"></iframe><details class="source-details"><summary>View HTML source</summary><pre id="source-file-content"><code>Loading HTML source…</code></pre></details>':'<pre id="source-file-content"><code>Loading source content…</code></pre>';
+ const isHtml=ext==="html"||ext==="htm";
+ let body=isHtml?'<div class="html-preview-tools"><div class="html-mode-switch" role="group" aria-label="HTML view"><button class="html-mode active" type="button" data-html-mode="preview">Preview</button><button class="html-mode" type="button" data-html-mode="source">Source</button></div><button class="html-open-new" type="button" data-html-open-new disabled>Open in new tab ↗</button><span class="html-preview-state" id="html-preview-state">Loading page…</span></div><iframe id="html-preview-frame" class="viewer-frame html-preview-frame" sandbox="allow-scripts allow-forms allow-popups" title="Rendered page: '+esc(f.path)+'"></iframe><pre id="html-source-panel" class="html-source-panel" hidden><code id="html-source-code">Loading HTML source…</code></pre>':!f.content_available||!url?'<div class="empty-state">This file is indexed but no public in-page snapshot is available.</div>':["png","jpg","jpeg","gif","webp","avif"].includes(ext)?'<img src="'+esc(url)+'" alt="'+esc(f.path)+'">':ext==="pdf"?'<iframe class="viewer-frame" src="'+esc(url)+'" title="'+esc(f.path)+'"></iframe>':'<pre id="source-file-content"><code>Loading source content…</code></pre>';
  return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">'+esc(f.category)+'</span><span>·</span><span>Commit-pinned source artifact</span></div><h1>'+esc(f.path.split("/").pop())+'</h1><p class="doc-description">'+esc(f.path)+'</p><div class="doc-meta"><span class="meta-chip">'+esc(f.owner+"/"+f.repo)+'</span><span class="meta-chip">'+esc(ext||"no extension")+'</span><span class="meta-chip">'+esc(bytes(f.size_bytes))+'</span></div>'+body+'<div class="doc-footer">Read-only snapshot · upstream Git repository remains authoritative.</div></article>';
 }
+async function loadHtmlPreview(f){
+ const frame=$("#html-preview-frame"),code=$("#html-source-code"),stateNode=$("#html-preview-state"),openButton=$("[data-html-open-new]");
+ if(!frame||!code)return;
+ try{
+  const base=rawFileUrl(f),r=await fetch(base,{cache:"force-cache"});
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  let source=await r.text();
+  if(source.length>2_000_000)throw new Error("HTML exceeds 2 MB preview limit");
+  code.textContent=source;
+  const baseTag='<base href="'+base.replace(/"/g,"%22").replace(/[^\x20-\x7E]/g,c=>encodeURIComponent(c))+'">';
+  if(/<head(?:\\s[^>]*)?>/i.test(source))source=source.replace(/<head(?:\\s[^>]*)?>/i,m=>m+baseTag);
+  else source=baseTag+source;
+  frame.srcdoc=source;
+  if(openButton){openButton.disabled=false;openButton.dataset.htmlSource=source;}
+  if(stateNode)stateNode.textContent="Preview ready · isolated";
+ }catch(e){if(stateNode)stateNode.textContent="Preview unavailable: "+e.message;code.textContent="Unable to load HTML source: "+e.message;}
+}
+
 async function loadFileBody(f){
  if(!f.content_available||!f.content_url||f.size_bytes>1500000||["png","jpg","jpeg","gif","webp","avif","pdf"].includes(String(f.extension||"").toLowerCase()))return;
  const target=$("#source-file-content");if(!target)return;
@@ -119,7 +142,7 @@ function renderTabs(){
  $("#tab-strip").innerHTML=state.tabs.map(t=>'<div class="tab '+(t.id===state.activeId?"active":"")+'" role="presentation"><button class="tab-label" role="tab" aria-selected="'+(t.id===state.activeId)+'" type="button" data-activate-tab="'+esc(t.id)+'" title="'+esc(t.title)+'">'+esc(t.title)+'</button><button class="tab-close" type="button" data-close-tab="'+esc(t.id)+'" aria-label="Close '+esc(t.title)+'" title="Close tab">×</button></div>').join("");
 }
 function openNote(n){const t=createTab(noteId(n),noteTitle(n),"note",n.path);activateDocument(t,renderNote(n),{type:"note",note:n},"Wiki note · Hub-managed Markdown");try{history.replaceState(null,"",BASE+"#"+encodeURIComponent(n.path));}catch(_){}closeMobilePanels();}
-function openFile(f){const t=createTab(fileId(f),f.path.split("/").pop(),"file",f);activateDocument(t,renderFile(f),{type:"file",item:f},"Read-only snapshot · source commit "+String(f.source_commit||"").slice(0,12));loadFileBody(f);closeMobilePanels();}
+function openFile(f){const t=createTab(fileId(f),f.path.split("/").pop(),"file",f);activateDocument(t,renderFile(f),{type:"file",item:f},"Read-only snapshot · source commit "+String(f.source_commit||"").slice(0,12));if(["html","htm"].includes(String(f.extension||"").toLowerCase()))loadHtmlPreview(f);else loadFileBody(f);closeMobilePanels();}
 function openRepository(r){const t=createTab(repoId(r),r.name,"repository",r);activateDocument(t,renderRepository(r),{type:"repository",repo:r},"Verified-public repository · "+r.owner+"/"+r.name);closeMobilePanels();}
 function renderPrivateVault(){
  return '<article class="document private-vault-page"><div class="doc-eyebrow"><span class="doc-kind">AUTHENTICATED WORKSPACE</span><span>·</span><span>Private sources</span></div><h1>Private Vault</h1><p class="doc-description">Изолированное пространство для приватных GitHub-репозиториев. Публичный каталог и Private Vault не должны смешивать индексы, метаданные или содержимое.</p><div class="vault-status-card"><div class="vault-status-icon">▣</div><div><strong>Подключение не настроено</strong><span>Текущая версия EKH работает как статический GitHub Pages site и не имеет серверного компонента авторизации.</span></div><span class="vault-state">LOCKED</span></div><div class="vault-actions"><a class="vault-action" href="https://github.com/settings/applications" target="_blank" rel="noopener noreferrer">GitHub OAuth applications ↗</a><a class="vault-action secondary" href="https://github.com/vitoldsvisvaldis-bit/engineering-knowledge-hub/blob/main/wiki/Private-vault.md" target="_blank" rel="noopener noreferrer">Vault architecture ↗</a></div><h2>Что требуется для подключения</h2><div class="vault-step-grid"><section class="vault-step"><b>01 · Identity</b><strong>GitHub App / OAuth</strong><p>Пользовательская авторизация с минимальными read-only permissions: Metadata и Contents.</p></section><section class="vault-step"><b>02 · Backend</b><strong>Credential boundary</strong><p>Секреты и access tokens хранятся только на сервере. Никаких токенов в HTML, JS или Pages artifacts.</p></section><section class="vault-step"><b>03 · Private index</b><strong>Isolated storage</strong><p>Отдельные private catalog, cache и search index с проверкой доступа на каждом запросе.</p></section><section class="vault-step"><b>04 · Audit</b><strong>Observable access</strong><p>Явные статусы подключения, срок действия сессии, ошибки доступа и журнал операций без утечки содержимого.</p></section></div><div class="callout"><div class="callout-title">Текущий статус</div><p>Private repository support — NOT IMPLEMENTED. Это не проблема прав доступа в текущем интерфейсе: публичный Pages deployment принципиально не может безопасно использовать токен, который хранится в браузере.</p></div><p>Следующий инженерный этап — отдельный backend для Private Vault. Его можно развернуть отдельно от публичного EKH, не меняя источник истины: GitHub.</p></article>';
@@ -180,6 +203,8 @@ document.addEventListener("click",event=>{
  const g=t.closest("[data-toggle-repo]");if(g){const key=g.dataset.toggleRepo,child=[...document.querySelectorAll("[data-repo-children]")].find(x=>x.dataset.repoChildren===key);if(child){const open=child.classList.toggle("expanded");g.querySelector(".tree-toggle").textContent=open?"▾":"▸";}return;}
  const o=t.closest("[data-scroll-heading]");if(o){const h=document.getElementById(o.dataset.scrollHeading);if(h)h.scrollIntoView({behavior:"smooth",block:"start"});return;}
  const s=t.closest("[data-search-index]");if(s){openSearchResult(Number(s.dataset.searchIndex));return;}
+ const htmlMode=t.closest("[data-html-mode]");if(htmlMode){const preview=htmlMode.dataset.htmlMode==="preview";const frame=$("#html-preview-frame"),panel=$("#html-source-panel");if(frame&&panel){frame.hidden=!preview;panel.hidden=preview;document.querySelectorAll("[data-html-mode]").forEach(b=>b.classList.toggle("active",b===htmlMode));}return;}
+ const openHtml=t.closest("[data-html-open-new]");if(openHtml){const source=openHtml.dataset.htmlSource;if(source){const blob=new Blob([source],{type:"text/html"}),url=URL.createObjectURL(blob),win=window.open(url,"_blank","noopener");if(!win)setStatus("Pop-up blocked · allow pop-ups to open preview in a new tab.");else setTimeout(()=>URL.revokeObjectURL(url),60000);}return;}
  const c=t.closest("[data-close-tab]");if(c){event.stopPropagation();closeTab(c.dataset.closeTab);return;}
  const tab=t.closest("[data-activate-tab]");if(tab){activateTab(tab.dataset.activateTab);return;}
 });
