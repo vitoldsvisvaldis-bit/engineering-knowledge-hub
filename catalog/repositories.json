@@ -1,112 +1,68 @@
 {
   "schema_version": "1.0.0",
   "inventory_date": "2026-12-21",
-  "source": "GitHub recursive tree inventory",
-  "caveat": "Repository visibility, branch access and publication authorization were not verified as part of this tree-count snapshot.",
+  "source": "GitHub recursive tree inventory; visibility independently checked via repository metadata",
+  "caveat": "Public catalog includes only repositories verified public at inventory time. Private repositories are intentionally excluded from this public registry. File-level indexing remains disabled pending path allowlists.",
   "totals": {
-    "repositories": 14,
-    "blobs": 3659,
-    "trees": 993,
-    "entries": 4652
+    "repositories": 6,
+    "blobs": 337,
+    "trees": 154,
+    "entries": 491
   },
   "repositories": [
-    {
-      "owner": "vitoldsvisvaldis-bit",
-      "name": "recon",
-      "files": 600,
-      "directories": 174,
-      "tree_sha": "0d4c0ae6892cb24ad20b81f045fbb10b793524eb"
-    },
-    {
-      "owner": "vitoldsvisvaldis-bit",
-      "name": "recon-refactoring",
-      "files": 654,
-      "directories": 173,
-      "tree_sha": "8c3c1f264088a5bbc0c53970652da2344a74da26"
-    },
     {
       "owner": "vitoldsvisvaldis-bit",
       "name": "SW_Station",
       "files": 13,
       "directories": 5,
-      "tree_sha": "0ceb78b3e576b4fd37e61e394221f14f57aa8892"
-    },
-    {
-      "owner": "vitoldsvisvaldis-bit",
-      "name": "WT",
-      "files": 33,
-      "directories": 9,
-      "tree_sha": "45ddeea9bf3a30a3d6e2cb866f3b445cc24ed758"
-    },
-    {
-      "owner": "vitoldsvisvaldis-bit",
-      "name": "BB",
-      "files": 688,
-      "directories": 188,
-      "tree_sha": "da762614774abd00b60e0cf76fb4dc7946d2438e"
-    },
-    {
-      "owner": "vitoldsvisvaldis-bit",
-      "name": "work",
-      "files": 4,
-      "directories": 0,
-      "tree_sha": "ab678ba156ece5b834a0cc37073abbbe82e23830"
-    },
-    {
-      "owner": "vitoldsvisvaldis-bit",
-      "name": "study",
-      "files": 1,
-      "directories": 0,
-      "tree_sha": "2a6128d6947cb0bb3a65482041e6a54357341813"
-    },
-    {
-      "owner": "vitoldsvisvaldis-bit",
-      "name": "docs",
-      "files": 11,
-      "directories": 3,
-      "tree_sha": "72380ee192bd11326d24bae93283dd619411563b"
+      "tree_sha": "0ceb78b3e576b4fd37e61e394221f14f57aa8892",
+      "visibility": "public",
+      "default_branch": "main"
     },
     {
       "owner": "vitoldsvisvaldis-bit",
       "name": "busines-",
       "files": 80,
       "directories": 47,
-      "tree_sha": "0e7c56e9af62996f62e01179218b513a75529815"
-    },
-    {
-      "owner": "vitoldsvisvaldis-bit",
-      "name": "formulas",
-      "files": 1331,
-      "directories": 292,
-      "tree_sha": "183b0fa0d2682a255d57d5df6eed115ed4e18834"
+      "tree_sha": "0e7c56e9af62996f62e01179218b513a75529815",
+      "visibility": "public",
+      "default_branch": "main"
     },
     {
       "owner": "VitoOG",
       "name": "Landingpage",
       "files": 68,
       "directories": 22,
-      "tree_sha": "618ec076f6d604d4b9b4ac57b22aae020bf6f4cf"
+      "tree_sha": "618ec076f6d604d4b9b4ac57b22aae020bf6f4cf",
+      "visibility": "public",
+      "default_branch": "main"
     },
     {
       "owner": "VitoOG",
       "name": "sovereign-engineering-platform",
       "files": 92,
       "directories": 65,
-      "tree_sha": "437382ec1e52f347e68743a8a2fb5155a4d22e74"
+      "tree_sha": "437382ec1e52f347e68743a8a2fb5155a4d22e74",
+      "visibility": "public",
+      "default_branch": "main"
     },
     {
       "owner": "VitoOG",
       "name": "golden-greens-spatial-system",
       "files": 83,
       "directories": 15,
-      "tree_sha": "ad81004a91e2499b81a9c109e45f51a859a52f67"
+      "tree_sha": "ad81004a91e2499b81a9c109e45f51a859a52f67",
+      "visibility": "public",
+      "default_branch": "main"
     },
     {
       "owner": "VitoOG",
       "name": "-",
       "files": 1,
       "directories": 0,
-      "tree_sha": "f49bef38ecf47966320037a5976c368d833a0470"
+      "tree_sha": "f49bef38ecf47966320037a5976c368d833a0470",
+      "visibility": "public",
+      "default_branch": "main"
     }
   ]
 }
