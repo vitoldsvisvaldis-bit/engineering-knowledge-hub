@@ -39,6 +39,7 @@ def main():
     assert 'document.documentElement.dataset.ekhAppLoaded = "true";' in app
     assert f'href="{BASE_PATH}assets/css/site.css' in index
     assert f'src="{BASE_PATH}assets/js/app.js' in index
+    assert "app.js?v=20261222-15" in index, "HTML viewer fix must not be hidden by a stale cached app.js"
     assert int(policy["content_max_file_bytes"]) == MAX_SNAPSHOT_BYTES
 
     records = catalog.get("files", [])
