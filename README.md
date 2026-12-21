@@ -7,7 +7,7 @@ A static, traceable discovery layer for engineering knowledge distributed across
 - Source repositories remain authoritative; this Hub is an index, not a replacement.
 - Only repositories verified as public are listed in this public Hub.
 - Private repositories and their identifiers are excluded from the public registry.
-- The file catalog stores paths, sizes, hashes and source commit references; it does not copy source-file contents.
+- The file catalog stores paths, sizes, hashes and source commit references. Only explicitly allowlisted file formats from verified-public repositories are snapshotted for same-origin in-page viewing; private repositories are excluded.
 - Every indexed artifact retains its source repository, path, branch/ref and commit SHA.
 - Generated catalogs are reproducible build artifacts.
 - HTML previews must be sandboxed; Markdown and SVG must be rendered with a safe policy.
@@ -15,7 +15,7 @@ A static, traceable discovery layer for engineering knowledge distributed across
 
 ## Current status
 
-**Foundation + public path inventory.** The current baseline contains six verified public repositories and 337 indexed file paths. Repository tree counts and file records are point-in-time snapshots. Private sources are deliberately excluded.
+**Public catalog + allowlisted content snapshots.** The build inventories verified-public repositories and publishes same-origin snapshots for allowlisted formats within the configured size limit. Repository tree counts and file records are point-in-time snapshots. Private sources are deliberately excluded.
 
 ## GitHub Pages
 
@@ -25,7 +25,8 @@ The site is deployed by GitHub Actions from the repository root. The workflow at
 
 - `config/repositories.json` — public source registry and publication policy.
 - `catalog/repositories.json` — inspected repository inventory.
-- `catalog/files.json` — path-level file catalog with provenance.
+- `catalog/files.json` — path-level file catalog with provenance and snapshot availability metadata.
+- `content/` — build-generated, commit-pinned snapshots of allowlisted public files; generated at deployment time.
 - `catalog/relationships.json` — evidence-backed relationships (currently empty).
 - `assets/` — site styles and application code.
 - `scripts/build_catalog.py` — reproducible public-source path inventory builder.
