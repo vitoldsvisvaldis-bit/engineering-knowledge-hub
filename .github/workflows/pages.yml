@@ -27,6 +27,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/build_catalog.py
+      - name: Validate application JavaScript
+        run: |
+          test -s assets/js/app.js
+          node --check assets/js/app.js
       - name: Validate catalogs
         run: python scripts/validate_catalog.py
       - name: Configure Pages
