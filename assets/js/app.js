@@ -82,8 +82,9 @@ async function loadHtmlPreview(f){
   const baseTag='<base href="'+base.replace(/"/g,"%22").replace(/[^\x20-\x7E]/g,c=>encodeURIComponent(c))+'">';
   if(/<head(?:\s[^>]*)?>/i.test(source))source=source.replace(/<head(?:\s[^>]*)?>/i,m=>m+baseTag);
   else source=baseTag+source;
-  const resizeScript='<script>(()=>{const send=()=>parent.postMessage({type:"ekh-preview-height",height:Math.min(Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0),15000)},"*");new ResizeObserver(send).observe(document.documentElement);window.addEventListener("load",send);setTimeout(send,250);setTimeout(send,1000);})();<\\/script>';
-  if(/<\\/body>/i.test(source))source=source.replace(/<\\/body>/i,resizeScript+"</body>");
+  const resizeScript='<script>(()=>{const send=()=>parent.postMessage({type:"ekh-preview-height",height:Math.min(Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0),15000)},"*");new ResizeObserver(send).observe(document.documentElement);window.addEventListener("load",send);setTimeout(send,250);setTimeout(send,1000);})();</scr'+'ipt>';
+  const lowerSource=source.toLowerCase(),bodyEnd=lowerSource.lastIndexOf("</body>");
+  if(bodyEnd>=0)source=source.slice(0,bodyEnd)+resizeScript+source.slice(bodyEnd);
   else source+=resizeScript;
   if(frame._ekhResizeHandler)window.removeEventListener("message",frame._ekhResizeHandler);
   frame._ekhResizeHandler=e=>{if(e.source!==frame.contentWindow||!e.data||e.data.type!=="ekh-preview-height")return;const h=Number(e.data.height);if(Number.isFinite(h)&&h>0)frame.style.height=Math.max(480,Math.min(h,15000))+"px";};
