@@ -3,6 +3,8 @@ name: EKH Pull Request Validation
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -25,6 +27,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Rebuild public path catalog
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/build_catalog.py
       - name: Validate JavaScript syntax
         run: node --check assets/js/app.js
       - name: Validate workspace and Wiki
