@@ -188,3 +188,10 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
  .document-status{padding-left:12px}
 }
 @media(prefers-reduced-motion:reduce){button:active,.home-card:active,.repo-row:active{transform:none}}
+
+/* Gesture navigation: document swipes switch tabs; the tab rail scrolls independently. */
+.tab-strip{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;scroll-snap-type:x proximity;touch-action:pan-x;-webkit-overflow-scrolling:touch}
+.tab{flex:0 0 auto;scroll-snap-align:start}
+#document-content{touch-action:pan-y;overscroll-behavior:contain}
+@media(max-width:620px){.tab-strip{gap:5px;padding-inline:9px}.tab{min-width:132px}.workspace.mobile-nav-open .notebook,.workspace.mobile-overview-open .notebook{min-width:0}}
+@media(prefers-reduced-motion:reduce){.tab-strip{scroll-behavior:auto}}
