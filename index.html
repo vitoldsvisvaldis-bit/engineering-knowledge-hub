@@ -17,4 +17,14 @@
 <section id="files" class="file-list" aria-live="polite"><div class="empty">Loading file catalog…</div></section>
 <h2 class="section-title">Data integrity and provenance</h2><div class="panel"><p>Each file record stores the source commit SHA, tree SHA, blob SHA and byte size. The catalog is a point-in-time index; it must be regenerated when source branches change.</p><p id="inventory-note" class="muted"></p><p class="muted">Next stages: semantic document indexing → relationships and evidence graph → isolated Markdown/SVG/HTML viewers → scheduled refresh and change detection.</p></div>
 <footer>Engineering Knowledge Hub · Static catalog · Source of truth: linked Git repositories · <a href="https://github.com/vitoldsvisvaldis-bit/engineering-knowledge-hub">Repository</a></footer>
-</main><script src="assets/js/app.js" defer></script></body></html>
+</main><script>
+window.setTimeout(() => {
+  if (document.documentElement.dataset.ekhAppLoaded !== "true") {
+    for (const selector of ["#repositories", "#files"]) {
+      const node = document.querySelector(selector);
+      if (node) node.innerHTML = '<div class="empty">Application script did not load. Check assets/js/app.js in the deployed Pages artifact.</div>';
+    }
+  }
+}, 5000);
+</script>
+<script src="/engineering-knowledge-hub/assets/js/app.js?v=20261221-2" defer></script></body></html>
