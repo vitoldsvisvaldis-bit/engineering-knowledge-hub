@@ -304,3 +304,32 @@ html,body{height:100%;min-height:100%;overscroll-behavior:none}
  .html-preview-frame{min-height:420px}
  .mermaid-container{margin-inline:0}
 }
+
+/* 2026-12-22 UX refinement: source-aware tabs and readable scroll surfaces */
+.tab-strip{height:60px;gap:6px;padding:5px 10px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#555d6c transparent}
+.tab{flex:0 0 188px;max-width:188px;min-width:0;height:50px;min-height:50px;padding:0 5px 0 9px;border-radius:9px 9px 5px 5px}
+.tab-label{gap:8px}.tab-copy{gap:4px}
+.tab-title{font-size:13px;font-weight:700;letter-spacing:.005em}
+.tab-subtitle{font-size:11px;color:#aab2c0}
+.tab-icon{width:25px;height:25px;font-size:14px}
+.tab-close{width:30px;height:30px;flex-basis:30px;font-size:19px}
+.document-content{scrollbar-width:auto;scrollbar-color:#505969 #171a20;scrollbar-gutter:stable;overscroll-behavior-y:contain}
+.document-content::-webkit-scrollbar,.sidebar::-webkit-scrollbar{width:12px}
+.document-content::-webkit-scrollbar-track,.sidebar::-webkit-scrollbar-track{background:#171a20}
+.document-content::-webkit-scrollbar-thumb,.sidebar::-webkit-scrollbar-thumb{background:#505969;border:3px solid #171a20;border-radius:10px}
+.html-preview-frame{height:min(72vh,900px)!important;min-height:440px;max-height:900px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.html-preview-tools{position:sticky;top:0;z-index:2;padding:8px 0;background:linear-gradient(var(--bg) 82%,transparent)}
+.html-mode{min-height:36px;padding:7px 14px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--muted);cursor:pointer}
+.html-mode.active{background:var(--accent-soft);border-color:var(--accent);color:var(--text)}
+.mermaid-container{padding:18px;margin:26px 0;overflow:hidden}
+.mermaid-container>.mermaid{min-height:120px;max-width:100%;overflow:auto;text-align:center;touch-action:pan-x pan-y;overscroll-behavior:contain}
+.diagram-source summary{min-height:38px;display:flex;align-items:center;padding:4px 8px;cursor:pointer;color:var(--muted)}
+.diagram-source pre{max-height:45vh;overflow:auto;overscroll-behavior:contain}
+@media(max-width:620px){
+ .tab-strip{height:58px;padding:4px 7px;gap:5px}
+ .tab{flex-basis:164px;max-width:164px;height:48px;min-height:48px}
+ .tab-title{font-size:12px}.tab-subtitle{font-size:10px}
+ .document-content{padding:22px 15px max(96px,env(safe-area-inset-bottom));scrollbar-width:thin}
+ .html-preview-frame{height:68vh!important;min-height:400px}
+ .mermaid-container{padding:10px;margin:20px -4px}
+}
