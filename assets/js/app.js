@@ -49,10 +49,10 @@ function renderMarkdown(source){
  return out.join("\n");
 }
 function renderMermaid(root){
- const nodes=[...(root||document).querySelectorAll(".mermaid")].filter(n=>!n.dataset.rendered);
+ const nodes=[...(root||document).querySelectorAll(".mermaid")].filter(n=>!n.dataset.rendered||n.dataset.rendered==="unavailable");
  if(!nodes.length)return;
  if(!window.mermaid){nodes.forEach(n=>{n.dataset.rendered="unavailable";const p=document.createElement("p");p.className="diagram-error";p.textContent="Mermaid renderer unavailable. Diagram source remains available below.";n.after(p);});return;}
- nodes.forEach(n=>n.dataset.rendered="pending");
+ nodes.forEach(n=>{n.dataset.rendered="pending";const old=n.parentElement.querySelector(".diagram-error");if(old)old.remove();});
  window.mermaid.run({nodes}).then(()=>nodes.forEach(n=>n.dataset.rendered="done")).catch(error=>{
   nodes.forEach(n=>{n.dataset.rendered="error";const box=n.closest(".mermaid-container");if(box&&!box.querySelector(".diagram-error")){const p=document.createElement("p");p.className="diagram-error";p.textContent="Diagram syntax/render error. Expand Diagram source to inspect the Mermaid definition.";box.appendChild(p);}});
   console.warn("Mermaid render failed",error);
@@ -87,7 +87,7 @@ async function loadHtmlPreview(f){
   if(bodyEnd>=0)source=source.slice(0,bodyEnd)+resizeScript+source.slice(bodyEnd);
   else source+=resizeScript;
   if(frame._ekhResizeHandler)window.removeEventListener("message",frame._ekhResizeHandler);
-  frame._ekhResizeHandler=e=>{if(e.source!==frame.contentWindow||!e.data||e.data.type!=="ekh-preview-height")return;const h=Number(e.data.height);if(Number.isFinite(h)&&h>0)frame.style.height=Math.max(480,Math.min(h,15000))+"px";};
+  frame._ekhResizeHandler=e=>{if(e.source!==frame.contentWindow||!e.data||e.data.type!=="ekh-preview-height")return;const h=Number(e.data.height);if(Number.isFinite(h)&&h>0)frame.style.height="min(72vh,900px)";};
   window.addEventListener("message",frame._ekhResizeHandler);
   frame.srcdoc=source;
   if(stateNode)stateNode.textContent="Preview ready · isolated · page-height scrolling";
@@ -174,8 +174,8 @@ function activateDocument(tab,html,d,status){
  setStatus(status||"Ready");renderTabs();renderContext(d);renderMermaid($("#document-content"));$("#document-content").scrollTop=Number(tab.scrollTop||0);
 }
 function renderTabs(){
- const label=t=>{if(t.type==="file")return {icon:"▧",sub:t.ref.owner+"/"+t.ref.repo,full:t.ref.owner+"/"+t.ref.repo+"/"+t.ref.path};if(t.type==="repository")return {icon:"◫",sub:"REPOSITORY · "+t.ref.owner,full:t.ref.owner+"/"+t.ref.name};if(t.type==="note")return {icon:"▤",sub:"WIKI NOTE",full:t.ref};return {icon:"⌂",sub:"WORKSPACE",full:t.title};};
- $("#tab-strip").innerHTML=state.tabs.map(t=>{const m=label(t);return '<div class="tab '+(t.id===state.activeId?"active":"")+'" role="presentation"><button class="tab-label" role="tab" aria-selected="'+(t.id===state.activeId)+'" type="button" data-activate-tab="'+esc(t.id)+'" title="'+esc(m.full)+'"><span class="tab-icon" aria-hidden="true">'+m.icon+'</span><span class="tab-copy"><span class="tab-title">'+esc(t.title)+'</span><span class="tab-subtitle">'+esc(m.sub)+'</span></span></button><button class="tab-close" type="button" data-close-tab="'+esc(t.id)+'" aria-label="Close '+esc(m.full)+'" title="Close tab">×</button></div>';}).join("");
+ const label=t=>{if(t.type==="file")return {icon:"▧",primary:t.ref.repo,secondary:t.ref.path.split("/").pop(),full:t.ref.owner+"/"+t.ref.repo+"/"+t.ref.path};if(t.type==="repository")return {icon:"◫",primary:t.ref.name,secondary:t.ref.owner,full:t.ref.owner+"/"+t.ref.name};if(t.type==="note")return {icon:"▤",primary:t.title,secondary:"WIKI NOTE",full:t.ref};return {icon:"⌂",primary:t.title,secondary:"WORKSPACE",full:t.title};};
+ $("#tab-strip").innerHTML=state.tabs.map(t=>{const m=label(t);return '<div class="tab '+(t.id===state.activeId?"active":"")+'" role="presentation"><button class="tab-label" role="tab" aria-selected="'+(t.id===state.activeId)+'" type="button" data-activate-tab="'+esc(t.id)+'" title="'+esc(m.full)+'"><span class="tab-icon" aria-hidden="true">'+m.icon+'</span><span class="tab-copy"><span class="tab-title">'+esc(m.primary)+'</span><span class="tab-subtitle">'+esc(m.secondary)+'</span></span></button><button class="tab-close" type="button" data-close-tab="'+esc(t.id)+'" aria-label="Close '+esc(m.full)+'" title="Close tab">×</button></div>';}).join("");
 }
 function openNote(n){const t=createTab(noteId(n),noteTitle(n),"note",n.path);activateDocument(t,renderNote(n),{type:"note",note:n},"Wiki note · Hub-managed Markdown");try{history.replaceState(null,"",BASE+"#"+encodeURIComponent(n.path));}catch(_){}closeMobilePanels();}
 function openFile(f){const t=createTab(fileId(f),f.path.split("/").pop(),"file",f);activateDocument(t,renderFile(f),{type:"file",item:f},"Read-only snapshot · source commit "+String(f.source_commit||"").slice(0,12));if(["html","htm"].includes(String(f.extension||"").toLowerCase()))loadHtmlPreview(f);else loadFileBody(f);closeMobilePanels();}
@@ -293,4 +293,5 @@ $("#notes-refresh").addEventListener("click",()=>setStatus("Wiki notes are loade
  });
  tabObserver.observe(tabStrip,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
 
+window.addEventListener("load",()=>renderMermaid(document),{once:true});
 init();
