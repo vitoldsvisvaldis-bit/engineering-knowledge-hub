@@ -274,3 +274,33 @@ body.sidebar-collapsed-right #collapse-right{transform:rotate(180deg)}
  body.sidebar-collapsed-left .left-sidebar{width:52px}
  body.sidebar-collapsed-right .right-sidebar{width:52px}
 }
+
+/* 2026-12-22 interaction and reading fixes */
+html,body{height:100%;min-height:100%;overscroll-behavior:none}
+.app-shell{height:100vh;height:100dvh;min-height:0}
+.workspace,.notebook{min-height:0}
+.document-content{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable both-edges;padding-bottom:max(72px,env(safe-area-inset-bottom))}
+.sidebar-collapsed-left .workspace{--sidebar:52px!important}
+.sidebar-collapsed-right .workspace{--rightbar:52px!important}
+.tab-strip{height:56px;gap:6px;padding:5px 10px;align-items:stretch}
+.tab{flex:0 0 196px;min-width:0;max-width:196px;height:46px;min-height:46px;padding:0 5px 0 9px;gap:3px;border:1px solid var(--line);border-radius:8px 8px 5px 5px;white-space:normal}
+.tab-label{min-width:0;flex:1;gap:7px}
+.tab-copy{min-width:0;flex:1}
+.tab-title{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.tab-subtitle{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:#aab1bf}
+.tab-close{flex:0 0 28px;width:28px;height:28px;margin:0;border-radius:7px;opacity:1}
+.tab.active{border-color:var(--accent);background:#222630}
+.html-preview-frame{display:block;width:100%;height:900px;min-height:480px;max-height:none;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:#fff;overscroll-behavior:contain}
+.html-preview-frame[hidden],.html-source-panel[hidden]{display:none!important}
+.html-source-panel{width:100%;max-height:70vh;overflow:auto}
+.mermaid-container{max-width:100%;overflow:hidden}
+.mermaid-container>.mermaid{max-width:100%;overflow:auto;touch-action:pan-x pan-y}
+.mermaid-container .mermaid svg{max-width:100%;height:auto}
+@media(max-width:620px){
+ .tab-strip{height:54px;padding:4px 7px;gap:5px}
+ .tab{flex-basis:184px;max-width:184px;height:45px;min-height:45px}
+ .document-content{padding-top:22px;padding-bottom:max(90px,env(safe-area-inset-bottom));scroll-padding-bottom:90px}
+ .document-toolbar{position:sticky;top:0;z-index:4}
+ .html-preview-frame{min-height:420px}
+ .mermaid-container{margin-inline:0}
+}
