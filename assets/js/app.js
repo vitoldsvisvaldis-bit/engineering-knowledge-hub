@@ -198,4 +198,37 @@ $("#collapse-right").addEventListener("click",()=>document.body.classList.toggle
 $("#mobile-nav-toggle").addEventListener("click",()=>{$(".workspace").classList.toggle("mobile-nav-open");$(".workspace").classList.remove("mobile-overview-open");});
 $("#mobile-overview-toggle").addEventListener("click",()=>{$(".workspace").classList.toggle("mobile-overview-open");$(".workspace").classList.remove("mobile-nav-open");});
 $("#notes-refresh").addEventListener("click",()=>setStatus("Wiki notes are loaded from the deployed version. Reload the page to fetch updates."));
+ // Touch navigation: swipe across the document to move between open tabs.
+ const workspace=$(".workspace");
+ const notebook=$(".notebook");
+ function closeMobilePanels(){workspace.classList.remove("mobile-nav-open","mobile-overview-open");}
+ notebook.addEventListener("click",()=>{
+  if(workspace.classList.contains("mobile-nav-open")||workspace.classList.contains("mobile-overview-open"))closeMobilePanels();
+ },true);
+ let swipeStart=null,lastSwipeAt=0;
+ const docPane=$("#document-content");
+ docPane.addEventListener("pointerdown",e=>{
+  if(e.pointerType!=="touch"||!window.matchMedia("(max-width: 620px)").matches)return;
+  if(e.target.closest("a,button,input,textarea,select,pre,code,table,iframe,svg,[contenteditable='true']"))return;
+  swipeStart={x:e.clientX,y:e.clientY};
+ },{passive:true});
+ docPane.addEventListener("pointerup",e=>{
+  if(!swipeStart)return;
+  const dx=e.clientX-swipeStart.x,dy=e.clientY-swipeStart.y;swipeStart=null;
+  if(Math.abs(dx)<64||Math.abs(dx)<Math.abs(dy)*1.35)return;
+  const current=state.tabs.findIndex(t=>t.id===state.activeId),next=current+(dx<0?1:-1);
+  if(current<0||next<0||next>=state.tabs.length)return;
+  lastSwipeAt=Date.now();activateTab(state.tabs[next].id);
+ },{passive:true});
+ docPane.addEventListener("pointercancel",()=>{swipeStart=null;},{passive:true});
+ docPane.addEventListener("click",e=>{
+  if(Date.now()-lastSwipeAt<450){e.preventDefault();e.stopPropagation();lastSwipeAt=0;}
+ },true);
+ const tabStrip=$("#tab-strip");
+ const tabObserver=new MutationObserver(()=>{
+  const active=tabStrip.querySelector(".tab.active");
+  if(active)active.scrollIntoView({block:"nearest",inline:"nearest",behavior:"smooth"});
+ });
+ tabObserver.observe(tabStrip,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
+
 init();
