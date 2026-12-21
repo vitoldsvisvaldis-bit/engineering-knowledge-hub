@@ -4,7 +4,7 @@ An Obsidian-inspired engineering wiki and digital notebook over GitHub repositor
 
 ## Current capabilities
 
-- Three-pane workspace: Explorer, Notebook and Overview, with larger controls and readable typography.
+- Three-pane workspace: Explorer, Notebook and Overview.
 - Wiki notes stored as Markdown under `wiki/`, versioned in this repository.
 - Multi-tab document workspace and reading mode.
 - Repository explorer for registered public repositories.
@@ -27,7 +27,7 @@ An Obsidian-inspired engineering wiki and digital notebook over GitHub repositor
 
 - Private repositories and their identifiers are excluded from the public registry and Pages artifacts.
 - Never put a GitHub token or other credential in browser JavaScript, HTML, public JSON or Pages artifacts.
-- Private-repository support is not implemented. The UI exposes an explicit locked Private Vault status; access requires a separate authenticated backend, isolated storage and explicit access policy. No GitHub token is accepted or stored by the static client.
+- Private-repository support is not implemented. The proposed Private Knowledge Vault is documented in `wiki/Private-vault.md` and requires a separate authenticated backend, isolated storage and explicit access policy.
 - HTML previews and unsafe embedded content must remain isolated; Markdown is rendered with HTML escaping.
 
 ## Workspace navigation
@@ -52,8 +52,6 @@ An Obsidian-inspired engineering wiki and digital notebook over GitHub repositor
 - `.github/workflows/pages.yml` — validation and GitHub Pages deployment.
 
 ## Known scope limits
-
-- Private Vault is currently an architecture/status view only; there is no OAuth flow, backend API, private repository index or private content reader.
 
 - Search covers wiki note text, repository names and indexed file paths. It does not yet perform full-text indexing across every source snapshot.
 - Relationship graph is intentionally limited to explicit links; no semantic relationships are invented.

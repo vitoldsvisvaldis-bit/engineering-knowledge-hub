@@ -6,7 +6,7 @@
 <meta name="description" content="A source-linked engineering wiki and digital notebook for research, architecture and validation evidence.">
 <meta name="theme-color" content="#111318">
 <title>Engineering Knowledge Hub</title>
-<link rel="stylesheet" href="/engineering-knowledge-hub/assets/css/site.css?v=20261222-05">
+<link rel="stylesheet" href="/engineering-knowledge-hub/assets/css/site.css?v=20261221-12">
 </head>
 <body>
 <div class="app-shell">
@@ -35,7 +35,6 @@
       <button class="nav-entry" data-view="notes" type="button"><span class="nav-symbol">▤</span> Wiki notes <span id="note-count" class="nav-count">4</span></button>
       <button class="nav-entry" data-view="repositories" type="button"><span class="nav-symbol">◫</span> Repositories</button>
       <button class="nav-entry" data-view="files" type="button"><span class="nav-symbol">▧</span> Indexed files <span id="file-count" class="nav-count">—</span></button>
-      <button class="nav-entry" data-view="private" type="button"><span class="nav-symbol">▣</span> Private vault <span class="nav-count">LOCKED</span></button>
       <div class="tree-section">
         <div class="tree-heading"><span>NOTES</span><button class="quiet-icon" id="notes-refresh" type="button" title="Refresh notes">↻</button></div>
         <div id="note-tree" class="tree-list"><div class="tree-loading">Loading notes…</div></div>
@@ -57,8 +56,6 @@
       <div class="document-toolbar">
         <div class="breadcrumbs" id="breadcrumbs"><span>Workspace</span><b>/</b><span>Overview</span></div>
         <div class="document-actions">
-          <button class="tool-button page-scroll-button" type="button" data-scroll-page="top" title="Scroll to top" aria-label="Scroll to top">↑</button>
-          <button class="tool-button page-scroll-button" type="button" data-scroll-page="bottom" title="Scroll to bottom" aria-label="Scroll to bottom">↓</button>
           <button id="reading-mode" class="tool-button" type="button" title="Toggle reading mode">◧ <span>Reading mode</span></button>
           <button id="copy-link" class="tool-button" type="button" title="Copy current document link">⌁ <span>Copy link</span></button>
         </div>
@@ -109,8 +106,6 @@ window.setTimeout(() => {
   }
 }, 7000);
 </script>
-<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js" defer></script>
-<script>window.addEventListener("DOMContentLoaded",function(){if(window.mermaid){window.mermaid.initialize({startOnLoad:false,securityLevel:"strict",theme:"dark",themeVariables:{darkMode:true,background:"#171a21",primaryColor:"#252b38",primaryTextColor:"#e6e9ef",primaryBorderColor:"#626d80",lineColor:"#9aa6ba",secondaryColor:"#202735",tertiaryColor:"#1b222e"},flowchart:{htmlLabels:false,curve:"basis"},sequence:{useMaxWidth:true},maxTextSize:100000});}});</script>
-<script src="/engineering-knowledge-hub/assets/js/app.js?v=20261222-16" defer></script>
+<script src="/engineering-knowledge-hub/assets/js/app.js?v=20261221-12" defer></script>
 </body>
 </html>

@@ -57,7 +57,7 @@ def safe_snapshot(owner, repo, commit_sha, path, allowed_extensions):
     if len(payload) > MAX_CONTENT_BYTES: return None
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(payload)
-    rel = "/".join(quote(part, safe="") for part in target.relative_to(ROOT).parts)
+    rel = target.relative_to(ROOT).as_posix()
     return rel
 
 def main():
@@ -91,10 +91,7 @@ def main():
             path=blob["path"]; ext=Path(path).suffix.lower().lstrip("."); kind=category(path)
             category_counts[kind]=category_counts.get(kind,0)+1
             encoded_path="/".join(quote(part,safe="") for part in path.split("/"))
-            prefixes = source.get("snapshot_path_prefixes")
-            exact_paths = set(source.get("snapshot_exact_paths", []))
-            in_snapshot_scope = prefixes is None or path in exact_paths or any(path.startswith(prefix) for prefix in prefixes)
-            content_path = safe_snapshot(owner,name,commit_sha,path,allowed_extensions) if in_snapshot_scope else None
+            content_path=safe_snapshot(owner,name,commit_sha,path,allowed_extensions)
             item={"owner":owner,"repo":name,"path":path,"size_bytes":blob.get("size"),"extension":ext or None,"category":kind,"blob_sha":blob["sha"],"source_commit":commit_sha,"source_tree":tree_sha,"source_url":f"https://github.com/{owner}/{quote(name,safe='')}/blob/{commit_sha}/{encoded_path}","content_url":content_path if content_path else None,"content_available":bool(content_path)}
             files.append(item)
     content_count=sum(1 for x in files if x["content_available"])
