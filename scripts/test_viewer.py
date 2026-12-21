@@ -21,7 +21,8 @@ def main():
     assert "MAX_SNAPSHOT_BYTES=2_000_000" in app
     assert "size_bytes>1500000" not in app
     assert "function fileOpenUrl(f)" in app and "function fileLinkAttrs(f,index)" in app
-    assert "event.preventDefault();openFile(x)" in app, "Internal viewer must intercept native file links"
+    assert "openFile(x);event.preventDefault()" in app, "Internal viewer must intercept native file links after successful open"
+    assert "catch(error)" in app, "Viewer exceptions must preserve native source navigation"
     assert "rawFileUrl(f)" in app, "Every indexed file must have an upstream raw-content fallback"
     assert '<a class="repo-row"' in app and '<a class="tree-item"' in app
     assert ' href="' in app and 'target="_blank"' in app
