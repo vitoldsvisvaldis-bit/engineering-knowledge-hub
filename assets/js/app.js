@@ -78,7 +78,8 @@ async function openFileViewer(item) {
   content.replaceChildren();
   setViewerStatus("Loading source content…");
   panel.scrollIntoView({behavior:"smooth",block:"start"});
-  const ext=String(item.extension||item.path.split(".").pop()||"").toLowerCase();
+  const fileName=String(item.path).split("/").pop();
+  const ext=String(item.extension || (fileName.includes(".") ? fileName.split(".").pop() : "") || "").toLowerCase();
   const url=rawFileURL(item);
   const imageTypes=["png","jpg","jpeg","gif","webp","avif"];
   if(imageTypes.includes(ext)){
