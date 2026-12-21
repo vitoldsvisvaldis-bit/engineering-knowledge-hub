@@ -253,3 +253,21 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 .diagram-source pre{max-height:420px;overflow:auto;margin:10px 0 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:#101319;color:var(--text);white-space:pre}
 .diagram-error{margin:10px 0 0;padding:9px 11px;border-left:3px solid #bd8650;background:#29231d;color:#e5c7a6;font-size:12px}
 @media(max-width:620px){.mermaid-container{margin:16px -4px;padding:9px}.mermaid-container>.mermaid{text-align:left}.mermaid-container .mermaid svg{max-width:none;min-width:100%;margin:0}.diagram-source pre{font-size:11px}}
+
+/* Functional collapse states for both workspace sidebars */
+body.sidebar-collapsed-left{--sidebar:52px}
+body.sidebar-collapsed-right{--rightbar:52px}
+body.sidebar-collapsed-left .left-sidebar{padding-inline:7px}
+body.sidebar-collapsed-left .left-sidebar>:not(.sidebar-heading){display:none}
+body.sidebar-collapsed-left .left-sidebar .sidebar-heading{justify-content:center;padding-inline:0}
+body.sidebar-collapsed-left .left-sidebar .sidebar-heading>span{display:none}
+body.sidebar-collapsed-left #collapse-left{transform:rotate(180deg)}
+body.sidebar-collapsed-right .right-sidebar{padding-inline:7px;overflow:hidden}
+body.sidebar-collapsed-right .right-sidebar>:not(.sidebar-heading){display:none}
+body.sidebar-collapsed-right .right-sidebar .sidebar-heading{justify-content:center;padding-inline:0}
+body.sidebar-collapsed-right .right-sidebar .sidebar-heading>span{display:none}
+body.sidebar-collapsed-right #collapse-right{transform:rotate(180deg)}
+@media(max-width:620px){
+ body.sidebar-collapsed-left,body.sidebar-collapsed-right{--sidebar:0px;--rightbar:0px}
+ body.sidebar-collapsed-left .left-sidebar,body.sidebar-collapsed-right .right-sidebar{display:none!important}
+}
