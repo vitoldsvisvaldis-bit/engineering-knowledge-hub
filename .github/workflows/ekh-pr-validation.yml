@@ -1,0 +1,35 @@
+name: EKH Pull Request Validation
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ekh-pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate JavaScript syntax
+        run: node --check assets/js/app.js
+      - name: Validate workspace and Wiki
+        run: python scripts/validate_workspace.py
+      - name: Validate catalog
+        run: python scripts/validate_catalog.py
+      - name: Test viewer routing
+        run: python scripts/test_viewer.py
