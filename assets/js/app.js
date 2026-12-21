@@ -34,11 +34,11 @@ function renderRepos(items) {
   const root = document.querySelector("#repositories");
   root.innerHTML = filtered.length ? filtered.map(item => {
     const url = "https://github.com/" + encodeURIComponent(item.owner) + "/" + encodeURIComponent(item.name);
-    return '<article class="repo"><span class="tag">verified public</span><h3><a href="' + url + '" target="_blank" rel="noopener noreferrer">' +
+    return '<article class="repo"><span class="tag">verified public</span><h3><a href="' + url + '" target="_blank" rel="noopener noreferrer"> ' +
       esc(item.owner) + "/" + esc(item.name) + '</a></h3><div class="counts"><span>' +
       Number(item.files).toLocaleString() + " files</span><span>" +
       Number(item.directories).toLocaleString() + " directories</span></div><p>Tree SHA: <code>" +
-      esc(item.tree_sha) + "</code></p></article>";
+      esc(item.tree_sha) + "</code></p><button class=\"browse-files\" type=\"button\" data-owner=\"" + esc(item.owner) + "\" data-repo=\"" + esc(item.name) + "\">Browse indexed files →</button></article>";
   }).join("") : '<div class="empty">No repositories match this filter.</div>';
   document.querySelector("#result-count").textContent = filtered.length + " / " + items.length + " repositories";
 }
@@ -106,6 +106,15 @@ async function loadFiles() {
 }
 
 async function main() {
+  document.addEventListener("click", event => {
+    const button = event.target.closest("[data-owner][data-repo]");
+    if (!button) return;
+    const select = document.querySelector("#file-repo");
+    select.value = button.dataset.owner + "/" + button.dataset.repo;
+    select.dispatchEvent(new Event("change"));
+    document.querySelector("#files-section").scrollIntoView({ behavior: "smooth", block: "start" });
+    document.querySelector("#file-search").focus({ preventScroll: true });
+  });
   await Promise.allSettled([loadRepositories(), loadFiles()]);
 }
 
