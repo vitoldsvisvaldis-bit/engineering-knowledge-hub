@@ -265,7 +265,7 @@ document.addEventListener("click",event=>{
  const t=event.target instanceof Element?event.target:event.target&&event.target.parentElement;if(!t)return;
  const n=t.closest("[data-open-note]");if(n){const x=state.notes.find(v=>v.path===n.dataset.openNote);if(x)openNote(x);return;}
  const r=t.closest("[data-open-repo]");if(r){const key=r.dataset.openRepo.replace(/^repo:/,""),x=state.repositories.find(v=>v.owner+"/"+v.name===key);if(x)openRepository(x);return;}
- const f=t.closest("[data-open-file-index]");if(f){const x=state.files[Number(f.dataset.openFileIndex)];if(x){event.preventDefault();openFile(x);}return;}
+ const f=t.closest("[data-open-file-index]");if(f){const x=state.files[Number(f.dataset.openFileIndex)];if(x){try{openFile(x);event.preventDefault();}catch(error){console.error("[EKH file open]",error);setStatus("Viewer failed · opening original source instead");}}return;}
  const w=t.closest("[data-target]");if(w){openTarget(w.dataset.target);return;}
  const v=t.closest("[data-view]");if(v){renderView(v.dataset.view);return;}
  const g=t.closest("[data-toggle-repo]");if(g){const key=g.dataset.toggleRepo,child=[...document.querySelectorAll("[data-repo-children]")].find(x=>x.dataset.repoChildren===key);if(child){const open=child.classList.toggle("expanded");g.querySelector(".tree-toggle").textContent=open?"▾":"▸";}return;}
