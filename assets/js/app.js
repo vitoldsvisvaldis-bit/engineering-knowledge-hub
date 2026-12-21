@@ -113,7 +113,7 @@ async function openFileViewer(item) {
       const frame=document.createElement("iframe");frame.className="viewer-frame";frame.setAttribute("sandbox","");frame.title=item.path;
       frame.srcdoc=source;content.append(frame);setViewerStatus("SVG rendered in an isolated frame.");return;
     }
-    if(ext==="md"||ext==="markdown"){
+    if(ext==="md"||ext==="mdx"||ext==="markdown"){
       content.innerHTML='<article class="markdown-body">'+renderMarkdown(source)+'</article>';
       setViewerStatus("Markdown rendered locally. Raw HTML is escaped; source commit is pinned.");return;
     }
@@ -127,7 +127,7 @@ async function openFileViewer(item) {
 }
 async function loadRepositories(){
   try{
-    const data=await loadJSON("/engineering-knowledge-hub/catalog/repositories.json?v=20261221-5");
+    const data=await loadJSON(new URL("catalog/repositories.json?v=20261221-8", document.baseURI).toString());
     if(!Array.isArray(data.repositories)||!data.totals)throw new Error("Unexpected repositories catalog schema");
     document.querySelector("#repo-total").textContent=Number(data.totals.repositories).toLocaleString();
     document.querySelector("#tree-total").textContent=Number(data.totals.trees).toLocaleString();
@@ -142,9 +142,10 @@ async function loadRepositories(){
 }
 async function loadFiles(){
   try{
-    const data=await loadJSON("/engineering-knowledge-hub/catalog/files.json?v=20261221-5");
+    const data=await loadJSON(new URL("catalog/files.json?v=20261221-8", document.baseURI).toString());
     if(!Array.isArray(data.files)||typeof data.total_files!=="number")throw new Error("Unexpected file catalog schema");
     indexedFiles=data.files;
+    if (Number(data.content_files || 0) < 1 || data.status !== "public-content-snapshot") throw new Error("Published catalog contains no verified in-page content snapshots (status: " + String(data.status || "missing") + ").");
     document.querySelector("#file-total").textContent=Number(data.total_files).toLocaleString()+" · "+Number(data.content_files||0).toLocaleString()+" with in-page content";
     const repositories=[...new Set(data.files.map(item=>item.owner+"/"+item.repo))].sort();
     document.querySelector("#file-repo").innerHTML='<option value="">All repositories</option>'+repositories.map(repo=>'<option value="'+esc(repo)+'">'+esc(repo)+"</option>").join("");
