@@ -30,6 +30,9 @@ def main():
     assert 'window.open(rawFileUrl(f),"_blank","noopener,noreferrer")' not in app, "File navigation must not silently open a raw-only tab"
     assert 'fetch(resolved.href,{mode:"cors",credentials:"omit",cache:"no-store"})' in app, "On-demand upstream reads must use anonymous CORS"
     assert "const resolved=contentUrl(f)" in app, "HTML and text viewers must support on-demand upstream content"
+    assert "function htmlRedirectTarget(source)" in app, "HTML redirect stubs must resolve to their actual published target"
+    assert "function normalizeHtmlPreviewSource(source)" in app, "Malformed HTML head/style wrappers must be repaired in preview"
+    assert 'frame.style.height=Math.max(360,Math.min(h,15000))+"px"' in app, "HTML preview height must follow document content for outer-page scrolling"
     assert '<a class="repo-row"' in app and '<a class="tree-item"' in app
     assert ' href="' in app and 'target="_blank"' in app
     assert 'document.documentElement.dataset.ekhAppLoaded = "true";' in app
@@ -60,6 +63,25 @@ def main():
         assert unquote(public.path).endswith(item["path"]), item["path"]
         checked += 1
     assert checked == catalog.get("content_files")
+
+    # Regression fixtures: the three formula widgets discussed in the viewer recovery.
+    widget_names = {
+        "widget_a8a8f5d5-061c-49e1-bf9c-cbf293dd2514.html",
+        "widget_ddf92369-f8a3-43c7-8e5b-8f9096c6ecb3.html",
+        "widget_f6456780-e6ab-4678-af2f-4ae0afdb8312.html",
+    }
+    widgets = {item["path"]: item for item in records if item.get("repo") == "formulas" and item.get("path") in widget_names}
+    assert set(widgets) == widget_names, "All three formula widget records must remain indexed"
+    for name, item in widgets.items():
+        assert item.get("content_available") is True, f"Formula widget must have a published snapshot: {name}"
+        payload = (ROOT / unquote(item["content_url"])).read_text(encoding="utf-8")
+        assert payload.strip().lower().startswith("<!doctype html>"), f"Formula widget must be a complete HTML document: {name}"
+    unified = (ROOT / unquote(widgets["widget_a8a8f5d5-061c-49e1-bf9c-cbf293dd2514.html"]["content_url"])).read_text(encoding="utf-8")
+    close_style = unified.lower().find("</style>")
+    assert close_style > 0 and "<style" not in unified[:close_style].lower(), "Unified widget malformed-style fixture changed; update the preview repair test"
+    for alias in ("widget_ddf92369-f8a3-43c7-8e5b-8f9096c6ecb3.html", "widget_f6456780-e6ab-4678-af2f-4ae0afdb8312.html"):
+        alias_source = (ROOT / unquote(widgets[alias]["content_url"])).read_text(encoding="utf-8")
+        assert "widget_a8a8f5d5-061c-49e1-bf9c-cbf293dd2514.html" in alias_source, f"Formula alias target changed: {alias}"
     print(f"OK: {checked} snapshot URLs resolve within the Pages project path; viewer and publication limits agree.")
 
 
