@@ -210,3 +210,6 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
 .tab-close:hover,.tab-close:focus-visible{background:var(--surface-3);color:var(--text);opacity:1;outline:2px solid var(--accent);outline-offset:-2px}
 .tab-label:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 @media(max-width:620px){.tab{max-width:235px;min-width:145px}.tab-label{padding-inline:10px}.tab-close{flex-basis:38px;width:38px;min-width:38px}}
+
+/* Minimal workspace chrome */
+.brand{width:72px}.brand-copy strong{font-size:13px;letter-spacing:.08em}.topbar{gap:16px}.sidebar-heading{letter-spacing:.08em}.tree-section{margin-top:16px}.document-toolbar{height:34px;padding-inline:20px}.breadcrumbs{font-size:11px}.document-status{height:18px;padding:2px 18px;font-size:8px}.overview-block{padding:14px 0}.overview-label{margin-bottom:8px}.nav-entry{height:30px}
