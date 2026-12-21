@@ -70,7 +70,7 @@ function renderFile(f){
  let body=(ext==="mmd"||ext==="mermaid")&&f.content_available&&url?'<section class="mermaid-container"><div id="source-mermaid" class="mermaid">Loading Mermaid source…</div><details class="diagram-source"><summary>Diagram source</summary><pre><code id="mermaid-source-code">Loading…</code></pre></details></section>':isHtml?'<div class="html-preview-tools"><div class="html-mode-switch" role="group" aria-label="HTML view"><button class="html-mode active" type="button" data-html-mode="preview">Preview</button><button class="html-mode" type="button" data-html-mode="source">Source</button></div><span class="html-preview-state" id="html-preview-state">Loading page…</span></div><iframe id="html-preview-frame" class="viewer-frame html-preview-frame" sandbox="allow-scripts allow-forms allow-popups" title="Rendered page: '+esc(f.path)+'"></iframe><pre id="html-source-panel" class="html-source-panel" hidden><code id="html-source-code">Loading HTML source…</code></pre>':!f.content_available||!url?'<div class="empty-state">This file is indexed but no public in-page snapshot is available.</div>':["png","jpg","jpeg","gif","webp","avif"].includes(ext)?'<img src="'+esc(url)+'" alt="'+esc(f.path)+'">':ext==="pdf"?'<iframe class="viewer-frame" src="'+esc(url)+'" title="'+esc(f.path)+'"></iframe>':'<pre id="source-file-content"><code>Loading source content…</code></pre>';
  return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">'+esc(f.category)+'</span><span>·</span><span>Commit-pinned source artifact</span></div><h1>'+esc(f.path.split("/").pop())+'</h1><p class="doc-description">'+esc(f.path)+'</p><div class="doc-meta"><span class="meta-chip">'+esc(f.owner+"/"+f.repo)+'</span><span class="meta-chip">'+esc(ext||"no extension")+'</span><span class="meta-chip">'+esc(bytes(f.size_bytes))+'</span></div>'+body+'<div class="doc-footer">Read-only snapshot · upstream Git repository remains authoritative.</div></article>';
 }
-async function loadHtmlPreview(f){
+async async function loadHtmlPreview(f){
  const frame=$("#html-preview-frame"),code=$("#html-source-code"),stateNode=$("#html-preview-state");
  if(!frame||!code)return;
  try{
@@ -87,7 +87,7 @@ async function loadHtmlPreview(f){
  }catch(e){if(stateNode)stateNode.textContent="Preview unavailable: "+e.message;code.textContent="Unable to load HTML source: "+e.message;}
 }
 
-async function loadFileBody(f){
+async async function loadFileBody(f){
  if(!f.content_available||!f.content_url||f.size_bytes>1500000||["png","jpg","jpeg","gif","webp","avif","pdf"].includes(String(f.extension||"").toLowerCase()))return;
  const target=$("#source-file-content");if(!target)return;
  try{const r=await fetch(new URL(f.content_url,document.baseURI),{cache:"force-cache"});if(!r.ok)throw new Error("HTTP "+r.status);const s=await r.text();const ext=String(f.extension||"").toLowerCase();if(["md","mdx","markdown"].includes(ext)){target.parentElement.outerHTML='<div class="document markdown-source">'+renderMarkdown(s)+'</div>';renderMermaid($("#document-content"));}else if(["mmd","mermaid"].includes(ext)){const node=$("#source-mermaid"),source=$("#mermaid-source-code");if(node)node.textContent=s;if(source)source.textContent=s;renderMermaid($("#document-content"));}else target.textContent=s;}
