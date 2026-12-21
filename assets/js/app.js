@@ -53,25 +53,22 @@ function rawFileURL(item) {
   return new URL(item.content_url, document.baseURI).toString();
 }
 function renderMarkdown(source) {
-  const blocks=source.replace(/\r
-?/g,"
-").split(/
-{2,}/);
-  return blocks.map(block=>{
-    const trimmed=block.trim();
-    if(!trimmed) return "";
-    const fence=trimmed.match(/^```([\w+-]*)
-([\s\S]*?)```$/);
-    if(fence) return '<pre class="md-code"><code>'+esc(fence[2])+'</code></pre>';
-    const heading=trimmed.match(/^(#{1,6})\s+(.+)$/);
-    if(heading) return "<h"+heading[1].length+">"+esc(heading[2])+"</h"+heading[1].length+">";
-    if(/^[-*+]\s/m.test(trimmed)) return "<ul>"+trimmed.split("
-").map(line=>line.match(/^[-*+]\s+(.+)$/)).filter(Boolean).map(m=>"<li>"+esc(m[1])+"</li>").join("")+"</ul>";
-    if(/^>\s?/m.test(trimmed)) return "<blockquote>"+esc(trimmed.replace(/^>\s?/gm,""))+"</blockquote>";
-    return "<p>"+esc(trimmed).replace(/
-/g,"<br>")+"</p>";
-  }).join("
-");
+  const normalized = source.replace(/\r\n?/g, "\n");
+  const blocks = normalized.split(/\n{2,}/);
+  return blocks.map(block => {
+    const trimmed = block.trim();
+    if (!trimmed) return "";
+    const fence = trimmed.match(/^\x60{3}([\w+-]*)\n([\s\S]*?)\x60{3}$/);
+    if (fence) return '<pre class="md-code"><code>' + esc(fence[2]) + '</code></pre>';
+    const heading = trimmed.match(/^(#{1,6})\s+(.+)$/);
+    if (heading) return "<h" + heading[1].length + ">" + esc(heading[2]) + "</h" + heading[1].length + ">";
+    if (/^[-*+]\s/m.test(trimmed)) {
+      const lines = trimmed.split("\n");
+      return "<ul>" + lines.map(line => line.match(/^[-*+]\s+(.+)$/)).filter(Boolean).map(match => "<li>" + esc(match[1]) + "</li>").join("") + "</ul>";
+    }
+    if (/^>\s?/m.test(trimmed)) return "<blockquote>" + esc(trimmed.replace(/^>\s?/gm, "")) + "</blockquote>";
+    return "<p>" + esc(trimmed).replace(/\n/g, "<br>") + "</p>";
+  }).join("\n");
 }
 function setViewerStatus(message) {
   document.querySelector("#viewer-status").textContent=message;
