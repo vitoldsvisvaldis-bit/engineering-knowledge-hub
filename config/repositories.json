@@ -52,7 +52,9 @@
       "jpeg",
       "webp",
       "gif",
-      "avif"
+      "avif",
+      "mmd",
+      "mermaid"
     ]
   },
   "sources": [
