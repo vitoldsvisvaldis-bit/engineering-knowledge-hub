@@ -32,7 +32,7 @@ function renderMarkdown(source){
 
   const fence=line.match(/^\s*\x60{3}([\w+-]*)\s*$/);
   if(fence&&!inCode){fp();fl();inCode=true;lang=fence[1];code=[];continue;}
-  if(/^\s*\x60{3}\s*$/.test(line)&&inCode){out.push('<pre><code class="language-'+esc(lang)+'">'+esc(code.join("\n"))+"</code></pre>");inCode=false;continue;}
+  if(/^\s*\x60{3}\s*$/.test(line)&&inCode){const source=code.join("\n");if(lang.toLowerCase()==="mermaid"){out.push('<section class="mermaid-container"><div class="mermaid">'+esc(source)+'</div><details class="diagram-source"><summary>Diagram source</summary><pre><code>'+esc(source)+'</code></pre></details></section>');}else{out.push('<pre><code class="language-'+esc(lang)+'">'+esc(source)+"</code></pre>");}inCode=false;continue;}
   if(inCode){code.push(line);continue;}
   if(!line.trim()){fp();fl();continue;}
   const h=line.match(/^(#{1,4})\s+(.+)$/);
@@ -46,6 +46,16 @@ function renderMarkdown(source){
  }
  fp();fl();if(inCode)out.push("<pre><code>"+esc(code.join("\n"))+"</code></pre>");
  return out.join("\n");
+}
+function renderMermaid(root){
+ const nodes=[...(root||document).querySelectorAll(".mermaid")].filter(n=>!n.dataset.rendered);
+ if(!nodes.length)return;
+ if(!window.mermaid){nodes.forEach(n=>{n.dataset.rendered="unavailable";const p=document.createElement("p");p.className="diagram-error";p.textContent="Mermaid renderer unavailable. Diagram source remains available below.";n.after(p);});return;}
+ nodes.forEach(n=>n.dataset.rendered="pending");
+ window.mermaid.run({nodes}).then(()=>nodes.forEach(n=>n.dataset.rendered="done")).catch(error=>{
+  nodes.forEach(n=>{n.dataset.rendered="error";const box=n.closest(".mermaid-container");if(box&&!box.querySelector(".diagram-error")){const p=document.createElement("p");p.className="diagram-error";p.textContent="Diagram syntax/render error. Expand Diagram source to inspect the Mermaid definition.";box.appendChild(p);}});
+  console.warn("Mermaid render failed",error);
+ });
 }
 function bytes(n){if(n==null)return "size n/a";if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";return (n/1048576).toFixed(2)+" MB";}
 function renderNote(n){return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">WIKI NOTE</span><span>·</span><span>Hub-managed Markdown</span></div><h1>'+esc(noteTitle(n))+'</h1><div class="doc-meta"><span class="meta-chip">Markdown</span><span class="meta-chip">'+esc(n.path)+'</span><span class="meta-chip">Versioned in EKH</span></div>'+renderMarkdown(n.content)+'<div class="doc-footer">Wiki page · '+esc(n.path)+' · Versioned in the EKH repository</div></article>';}
@@ -137,7 +147,7 @@ function activateDocument(tab,html,d,status){
  if(tab.type==="file"){const f=tab.ref;$("#breadcrumbs").innerHTML="<span>Source</span><b>/</b><span>"+esc(f.owner+"/"+f.repo)+"</span><b>/</b><span>"+esc(f.path)+"</span>";}
  else if(tab.type==="repository"){const r=tab.ref;$("#breadcrumbs").innerHTML="<span>Repositories</span><b>/</b><span>"+esc(r.owner)+"</span><b>/</b><span>"+esc(r.name)+"</span>";}
  else $("#breadcrumbs").innerHTML="<span>Workspace</span><b>/</b><span>"+esc(tab.type==="note"?"Wiki":tab.type==="view"?"Workspace":"Source")+"</span><b>/</b><span>"+esc(tab.title)+"</span>";
- setStatus(status||"Ready");renderTabs();renderContext(d);$("#document-content").scrollTop=0;
+ setStatus(status||"Ready");renderTabs();renderContext(d);renderMermaid($("#document-content"));$("#document-content").scrollTop=0;
 }
 function renderTabs(){
  const label=t=>{if(t.type==="file")return {icon:"▧",sub:t.ref.repo+" · "+t.ref.owner,full:t.ref.path};if(t.type==="repository")return {icon:"◫",sub:t.ref.owner,full:t.ref.owner+"/"+t.ref.name};if(t.type==="note")return {icon:"▤",sub:"WIKI",full:t.ref};return {icon:"⌂",sub:"WORKSPACE",full:t.title};};
