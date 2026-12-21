@@ -49,7 +49,7 @@ function renderMarkdown(source){
  return out.join("\n");
 }
 function renderMermaid(root){
- const nodes=[...(root||document).querySelectorAll(".mermaid")].filter(n=>!n.dataset.rendered||n.dataset.rendered==="unavailable");
+ const nodes=[...(root||document).querySelectorAll(".mermaid")].filter(n=>!n.dataset.rendered||["unavailable","error"].includes(n.dataset.rendered));
  if(!nodes.length)return;
  if(!window.mermaid){nodes.forEach(n=>{n.dataset.rendered="unavailable";const p=document.createElement("p");p.className="diagram-error";p.textContent="Mermaid renderer unavailable. Diagram source remains available below.";n.after(p);});return;}
  nodes.forEach(n=>{n.dataset.rendered="pending";const old=n.parentElement.querySelector(".diagram-error");if(old)old.remove();});
@@ -67,7 +67,7 @@ function rawFileUrl(f){
 function renderFile(f){
  const ext=String(f.extension||"").toLowerCase(),url=f.content_url?new URL(f.content_url,document.baseURI).toString():"";
  const isHtml=(ext==="html"||ext==="htm")&&!!f.content_available&&!!url;
- let body=(ext==="mmd"||ext==="mermaid")&&f.content_available&&url?'<section class="mermaid-container"><div id="source-mermaid" class="mermaid" data-rendered="loading">Loading Mermaid source…</div><details class="diagram-source"><summary>Diagram source</summary><pre><code id="mermaid-source-code">Loading…</code></pre></details></section>':isHtml?'<div class="html-preview-tools"><div class="html-mode-switch" role="group" aria-label="HTML view"><button class="html-mode active" type="button" data-html-mode="preview">Preview</button><button class="html-mode" type="button" data-html-mode="source">Source</button></div><span class="html-preview-state" id="html-preview-state">Loading page…</span></div><iframe id="html-preview-frame" class="viewer-frame html-preview-frame" sandbox="allow-scripts allow-forms allow-popups" title="Rendered page: '+esc(f.path)+'"></iframe><pre id="html-source-panel" class="html-source-panel" hidden><code id="html-source-code">Loading HTML source…</code></pre>':!f.content_available||!url?'<div class="empty-state">This file is indexed but no public in-page snapshot is available.</div>':["png","jpg","jpeg","gif","webp","avif"].includes(ext)?'<img src="'+esc(url)+'" alt="'+esc(f.path)+'">':ext==="pdf"?'<iframe class="viewer-frame" src="'+esc(url)+'" title="'+esc(f.path)+'"></iframe>':'<pre id="source-file-content"><code>Loading source content…</code></pre>';
+ let body=(ext==="mmd"||ext==="mermaid")&&f.content_available&&url?'<section class="mermaid-container"><div id="source-mermaid" class="mermaid" data-rendered="loading">Loading Mermaid source…</div><details class="diagram-source"><summary>Diagram source</summary><pre><code id="mermaid-source-code">Loading…</code></pre></details></section>':isHtml?'<div class="html-preview-tools"><div class="html-mode-switch" role="group" aria-label="HTML view"><button class="html-mode active" type="button" data-html-mode="preview">Preview</button><button class="html-mode" type="button" data-html-mode="source">Source</button></div><span class="html-preview-state" id="html-preview-state">Loading page…</span></div><iframe id="html-preview-frame" class="viewer-frame html-preview-frame" sandbox="allow-scripts allow-forms allow-popups" title="Rendered page: '+esc(f.path)+'"></iframe><pre id="html-source-panel" class="html-source-panel" hidden><code id="html-source-code">Loading HTML source…</code></pre>':!f.content_available||!url?'<div class="empty-state">This file is indexed but no public in-page snapshot is available.</div>':ext==="svg"?'<div class="svg-preview-tools">SVG vector preview</div><div class="svg-preview-stage"><img class="svg-preview-image" src="'+esc(url)+'" alt="'+esc(f.path)+'"></div><details class="diagram-source"><summary>SVG source</summary><pre><code id="svg-source-code">Loading SVG source…</code></pre></details>':["png","jpg","jpeg","gif","webp","avif"].includes(ext)?'<img src="'+esc(url)+'" alt="'+esc(f.path)+'">':ext==="pdf"?'<iframe class="viewer-frame" src="'+esc(url)+'" title="'+esc(f.path)+'"></iframe>':'<pre id="source-file-content"><code>Loading source content…</code></pre>';
  return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">'+esc(f.category)+'</span><span>·</span><span>Commit-pinned source artifact</span></div><h1>'+esc(f.path.split("/").pop())+'</h1><p class="doc-description">'+esc(f.path)+'</p><div class="doc-meta"><span class="meta-chip">'+esc(f.owner+"/"+f.repo)+'</span><span class="meta-chip">'+esc(ext||"no extension")+'</span><span class="meta-chip">'+esc(bytes(f.size_bytes))+'</span></div>'+body+'<div class="doc-footer">Read-only snapshot · upstream Git repository remains authoritative.</div></article>';
 }
 async function loadHtmlPreview(f){
@@ -97,13 +97,13 @@ async function loadHtmlPreview(f){
 async function loadFileBody(f){
  const ext=String(f.extension||"").toLowerCase();
  if(!f.content_available||!f.content_url||f.size_bytes>1500000||["png","jpg","jpeg","gif","webp","avif","pdf","html","htm"].includes(ext))return;
- const target=$("#source-file-content"),mermaidNode=$("#source-mermaid"),mermaidSource=$("#mermaid-source-code");
- if(ext!=="mmd"&&ext!=="mermaid"&&!target)return;
+ const target=$("#source-file-content"),mermaidNode=$("#source-mermaid"),mermaidSource=$("#mermaid-source-code"),svgSource=$("#svg-source-code");
+ if(ext!=="mmd"&&ext!=="mermaid"&&ext!=="svg"&&!target)return;
  try{
   const r=await fetch(new URL(f.content_url,document.baseURI),{cache:"force-cache"});
   if(!r.ok)throw new Error("HTTP "+r.status);
   const source=await r.text();
-  if(ext==="mmd"||ext==="mermaid"){
+  if(ext==="svg"){if(svgSource)svgSource.textContent=source;}else if(ext==="mmd"||ext==="mermaid"){
    if(mermaidNode){mermaidNode.textContent=source;delete mermaidNode.dataset.rendered;}
    if(mermaidSource)mermaidSource.textContent=source;
    renderMermaid($("#document-content"));
@@ -112,7 +112,7 @@ async function loadFileBody(f){
    renderMermaid($("#document-content"));
   }else target.textContent=source;
  }catch(e){
-  if(mermaidNode){mermaidNode.textContent="Mermaid source could not be loaded.";const box=mermaidNode.closest(".mermaid-container");if(box&&!box.querySelector(".diagram-error")){const p=document.createElement("p");p.className="diagram-error";p.textContent="Unable to load diagram source: "+e.message;box.appendChild(p);}}
+  if(ext==="svg"&&svgSource){svgSource.textContent="Unable to load SVG source: "+e.message;}else if(mermaidNode){mermaidNode.textContent="Mermaid source could not be loaded.";const box=mermaidNode.closest(".mermaid-container");if(box&&!box.querySelector(".diagram-error")){const p=document.createElement("p");p.className="diagram-error";p.textContent="Unable to load diagram source: "+e.message;box.appendChild(p);}}
   else if(target)target.textContent="Unable to load snapshot: "+e.message;
  }
 }
@@ -295,3 +295,18 @@ $("#notes-refresh").addEventListener("click",()=>setStatus("Wiki notes are loade
 
 window.addEventListener("load",()=>renderMermaid(document),{once:true});
 init();
+
+(function(){
+ const w=document.querySelector(".workspace"),l=w&&w.querySelector(".left-sidebar"),m=w&&w.querySelector(".notebook"),r=w&&w.querySelector(".right-sidebar");
+ if(!w||!l||!m||!r)return;
+ function add(side,anchor){
+  const g=document.createElement("div");g.className="pane-resizer "+side;g.tabIndex=0;g.setAttribute("role","separator");g.setAttribute("aria-orientation","vertical");anchor.after(g);
+  let x=0,width=0;
+  g.addEventListener("pointerdown",e=>{if(innerWidth<=820)return;e.preventDefault();x=e.clientX;width=side==="left"?l.getBoundingClientRect().width:r.getBoundingClientRect().width;g.setPointerCapture(e.pointerId);document.body.classList.add("resizing-panes");});
+  g.addEventListener("pointermove",e=>{if(!g.hasPointerCapture(e.pointerId))return;let d=e.clientX-x;if(side==="right")d=-d;let v=Math.max(180,Math.min(440,Math.round(width+d)));document.documentElement.style.setProperty(side==="left"?"--sidebar":"--rightbar",v+"px");});
+  const end=e=>{if(g.hasPointerCapture(e.pointerId))g.releasePointerCapture(e.pointerId);document.body.classList.remove("resizing-panes");};
+  g.addEventListener("pointerup",end);g.addEventListener("pointercancel",end);
+  g.addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();let p=side==="left"?"--sidebar":"--rightbar",v=parseInt(getComputedStyle(document.documentElement).getPropertyValue(p),10)||250,d=(e.key==="ArrowRight"?16:-16)*(side==="left"?1:-1);document.documentElement.style.setProperty(p,Math.max(180,Math.min(440,v+d))+"px");});
+ }
+ add("left",l);add("right",m);
+})();
