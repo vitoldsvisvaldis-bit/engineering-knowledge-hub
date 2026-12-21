@@ -21,11 +21,15 @@ def main():
     assert "MAX_SNAPSHOT_BYTES=2_000_000" in app
     assert "size_bytes>1500000" not in app
     assert "function fileOpenUrl(f)" in app and "function fileLinkAttrs(f,index)" in app
-    assert "openFile(x);event.preventDefault()" in app, "Internal viewer must intercept native file links after successful open"
-    assert "catch(error)" in app, "Viewer exceptions must preserve native source navigation"
-    assert "rawFileUrl(f)" in app, "Every indexed file must have an upstream raw-content fallback"
-    assert 'if(!snapshotUrl(x))return;' in app, "Metadata-only file links must retain native source navigation"
-    assert 'window.open(rawFileUrl(f),"_blank","noopener,noreferrer")' in app, "Metadata-only files opened from search/wiki links must open upstream source"
+    assert "function contentUrl(file)" in app, "Every file must resolve to a snapshot or its pinned upstream source"
+    assert "const source=contentUrl(f)" in app, "File links must resolve through the shared content URL policy"
+    assert "openFile(x);event.preventDefault()" in app, "File links must open in the internal viewer"
+    assert "catch(error)" in app, "Viewer exceptions must remain observable"
+    assert "rawFileUrl(f)" in app, "Every indexed file must retain an authoritative upstream source link"
+    assert 'if(!snapshotUrl(x))return;' not in app, "Metadata-only files must not bypass the internal viewer"
+    assert 'window.open(rawFileUrl(f),"_blank","noopener,noreferrer")' not in app, "File navigation must not silently open a raw-only tab"
+    assert 'fetch(resolved.href,{mode:"cors",credentials:"omit",cache:"no-store"})' in app, "On-demand upstream reads must use anonymous CORS"
+    assert "const resolved=contentUrl(f)" in app, "HTML and text viewers must support on-demand upstream content"
     assert '<a class="repo-row"' in app and '<a class="tree-item"' in app
     assert ' href="' in app and 'target="_blank"' in app
     assert 'document.documentElement.dataset.ekhAppLoaded = "true";' in app
@@ -37,6 +41,7 @@ def main():
     assert len(records) == catalog.get("total_files")
     checked = 0
     for item in records:
+        assert item.get("source_url", "").startswith("https://github.com/"), item.get("path")
         if not item.get("content_available"):
             assert item.get("content_url") is None
             continue

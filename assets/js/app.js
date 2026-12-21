@@ -10,6 +10,11 @@ function snapshotUrl(file){
   return url;
  }catch(_){return null;}
 }
+function contentUrl(file){
+ const snapshot=snapshotUrl(file);
+ if(snapshot)return snapshot;
+ try{return new URL(rawFileUrl(file));}catch(_){return null;}
+}
 function isActiveFile(file){return !!(state.activeDocument&&state.activeDocument.type==="file"&&state.activeDocument.item&&fileId(state.activeDocument.item)===fileId(file));}
 function setFileStatus(file,message){if(isActiveFile(file))setStatus(message);}
 const NOTE_PATHS=["wiki/Start-here.md","wiki/Architecture.md","wiki/Research-workflow.md","wiki/Private-vault.md"];
@@ -75,22 +80,22 @@ function rawFileUrl(f){
  const path=String(f.path||"").split("/").map(encodeURIComponent).join("/");
  return "https://raw.githubusercontent.com/"+encodeURIComponent(f.owner)+"/"+encodeURIComponent(f.repo)+"/"+encodeURIComponent(f.source_commit)+"/"+path;
 }
-function fileOpenUrl(f){const snapshot=snapshotUrl(f);return snapshot?snapshot.href:rawFileUrl(f);}
+function fileOpenUrl(f){const source=contentUrl(f);return source?source.href:rawFileUrl(f);}
 function fileLinkAttrs(f,index){return ' href="'+esc(fileOpenUrl(f))+'" data-open-file-index="'+index+'" target="_blank" rel="noopener noreferrer"';}
 function renderFile(f){
- const ext=String(f.extension||"").toLowerCase(),resolved=snapshotUrl(f),url=resolved?resolved.href:"";
+ const ext=String(f.extension||"").toLowerCase(),resolved=contentUrl(f),url=resolved?resolved.href:"";
  const isHtml=(ext==="html"||ext==="htm")&&!!url;
- let body=(ext==="mmd"||ext==="mermaid")&&f.content_available&&url?'<section class="mermaid-container"><div id="source-mermaid" class="mermaid" data-rendered="loading">Loading Mermaid source…</div><details class="diagram-source"><summary>Diagram source</summary><pre><code id="mermaid-source-code">Loading…</code></pre></details></section>':isHtml?'<div class="html-preview-tools"><div class="html-mode-switch" role="group" aria-label="HTML view"><button class="html-mode active" type="button" data-html-mode="preview">Preview</button><button class="html-mode" type="button" data-html-mode="source">Source</button></div><span class="html-preview-state" id="html-preview-state">Loading page…</span></div><iframe id="html-preview-frame" class="viewer-frame html-preview-frame" sandbox="allow-scripts allow-forms allow-popups" title="Rendered page: '+esc(f.path)+'"></iframe><pre id="html-source-panel" class="html-source-panel" hidden><code id="html-source-code">Loading HTML source…</code></pre>':!f.content_available||!url?'<div class="empty-state">Inline snapshot unavailable. <a href="'+esc(rawFileUrl(f))+'" target="_blank" rel="noopener noreferrer">Open original file ↗</a></div>':ext==="svg"?'<div class="svg-preview-tools">SVG vector preview</div><div class="svg-preview-stage"><img class="svg-preview-image" src="'+esc(url)+'" alt="'+esc(f.path)+'"></div><details class="diagram-source"><summary>SVG source</summary><pre><code id="svg-source-code">Loading SVG source…</code></pre></details>':["png","jpg","jpeg","gif","webp","avif"].includes(ext)?'<img src="'+esc(url)+'" alt="'+esc(f.path)+'">':ext==="pdf"?'<iframe class="viewer-frame" src="'+esc(url)+'" title="'+esc(f.path)+'"></iframe>':'<pre id="source-file-content"><code>Loading source content…</code></pre>';
+ let body=(ext==="mmd"||ext==="mermaid")&&f.content_available&&url?'<section class="mermaid-container"><div id="source-mermaid" class="mermaid" data-rendered="loading">Loading Mermaid source…</div><details class="diagram-source"><summary>Diagram source</summary><pre><code id="mermaid-source-code">Loading…</code></pre></details></section>':isHtml?'<div class="html-preview-tools"><div class="html-mode-switch" role="group" aria-label="HTML view"><button class="html-mode active" type="button" data-html-mode="preview">Preview</button><button class="html-mode" type="button" data-html-mode="source">Source</button></div><span class="html-preview-state" id="html-preview-state">Loading page…</span></div><iframe id="html-preview-frame" class="viewer-frame html-preview-frame" sandbox="allow-scripts allow-forms allow-popups" title="Rendered page: '+esc(f.path)+'"></iframe><pre id="html-source-panel" class="html-source-panel" hidden><code id="html-source-code">Loading HTML source…</code></pre>':!url?'<div class="empty-state">Source URL unavailable. <a href="'+esc(rawFileUrl(f))+'" target="_blank" rel="noopener noreferrer">Open original file ↗</a></div>':ext==="svg"?'<div class="svg-preview-tools">SVG vector preview</div><div class="svg-preview-stage"><img class="svg-preview-image" src="'+esc(url)+'" alt="'+esc(f.path)+'"></div><details class="diagram-source"><summary>SVG source</summary><pre><code id="svg-source-code">Loading SVG source…</code></pre></details>':["png","jpg","jpeg","gif","webp","avif"].includes(ext)?'<img src="'+esc(url)+'" alt="'+esc(f.path)+'">':ext==="pdf"?'<iframe class="viewer-frame" src="'+esc(url)+'" title="'+esc(f.path)+'"></iframe>':'<pre id="source-file-content"><code>Loading source content…</code></pre>';
  return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">'+esc(f.category)+'</span><span>·</span><span>Commit-pinned source artifact</span></div><h1>'+esc(f.path.split("/").pop())+'</h1><p class="doc-description">'+esc(f.path)+'</p><div class="doc-meta"><span class="meta-chip">'+esc(f.owner+"/"+f.repo)+'</span><span class="meta-chip">'+esc(ext||"no extension")+'</span><span class="meta-chip">'+esc(bytes(f.size_bytes))+'</span></div>'+body+'<div class="doc-footer">Read-only snapshot · upstream Git repository remains authoritative. <a href="'+esc(rawFileUrl(f))+'" target="_blank" rel="noopener noreferrer">Open raw source ↗</a></div></article>';
 }
 async function loadHtmlPreview(f){
  const frame=$("#html-preview-frame"),code=$("#html-source-code"),stateNode=$("#html-preview-state");
  if(!frame||!code)return;
  try{
-  const resolved=snapshotUrl(f);
-  if(!resolved)throw new Error("Invalid or unavailable snapshot URL");
-  if(Number(f.size_bytes||0)>MAX_SNAPSHOT_BYTES)throw new Error("HTML exceeds the 2 MB publication limit");
-  const base=resolved.href,r=await fetch(base,{cache:"no-store"});
+  const resolved=contentUrl(f);
+  if(!resolved)throw new Error("No valid source URL is available");
+  if(Number(f.size_bytes||0)>MAX_SNAPSHOT_BYTES)throw new Error("HTML exceeds the 2 MB viewer limit");
+  const base=resolved.href,r=await fetch(base,{mode:"cors",credentials:"omit",cache:"no-store"});
   if(!r.ok)throw new Error("HTTP "+r.status);
   let source=await r.text();
   if(new Blob([source]).size>MAX_SNAPSHOT_BYTES)throw new Error("HTML exceeds the 2 MB preview limit");
@@ -108,7 +113,7 @@ async function loadHtmlPreview(f){
   window.addEventListener("message",frame._ekhResizeHandler);
   frame.srcdoc=source;
   if(stateNode)stateNode.textContent="Preview ready · isolated · page-height scrolling";
-  setFileStatus(f,"HTML snapshot loaded · "+bytes(new Blob([source]).size));
+  setFileStatus(f,(snapshotUrl(f)?"Snapshot":"Upstream source")+" loaded · "+bytes(new Blob([source]).size));
  }catch(e){
   if(frame.isConnected&&stateNode)stateNode.innerHTML='Preview unavailable: '+esc(e.message)+' · <a href="'+esc(rawFileUrl(f))+'" target="_blank" rel="noopener noreferrer">Open original HTML ↗</a>';
   if(code.isConnected)code.textContent="Unable to load HTML source: "+e.message;
@@ -118,14 +123,14 @@ async function loadHtmlPreview(f){
 
 async function loadFileBody(f){
  const ext=String(f.extension||"").toLowerCase();
- if(!f.content_available||!f.content_url||["png","jpg","jpeg","gif","webp","avif","pdf","html","htm"].includes(ext))return;
+ if(["png","jpg","jpeg","gif","webp","avif","pdf","html","htm"].includes(ext))return;
  const target=$("#source-file-content"),mermaidNode=$("#source-mermaid"),mermaidSource=$("#mermaid-source-code"),svgSource=$("#svg-source-code");
  if(ext!=="mmd"&&ext!=="mermaid"&&ext!=="svg"&&!target)return;
  try{
-  const resolved=snapshotUrl(f);
-  if(!resolved)throw new Error("Invalid or unavailable snapshot URL");
-  if(Number(f.size_bytes||0)>MAX_SNAPSHOT_BYTES)throw new Error("Snapshot exceeds the 2 MB publication limit");
-  const r=await fetch(resolved.href,{cache:"no-store"});
+  const resolved=contentUrl(f);
+  if(!resolved)throw new Error("No valid source URL is available");
+  if(Number(f.size_bytes||0)>MAX_SNAPSHOT_BYTES)throw new Error("File exceeds the 2 MB inline-viewer limit");
+  const r=await fetch(resolved.href,{mode:"cors",credentials:"omit",cache:"no-store"});
   if(!r.ok)throw new Error("HTTP "+r.status);
   const source=await r.text();
   if(new Blob([source]).size>MAX_SNAPSHOT_BYTES)throw new Error("Downloaded content exceeds the 2 MB viewer limit");
@@ -140,12 +145,12 @@ async function loadFileBody(f){
    target.parentElement.outerHTML='<div class="document markdown-source">'+renderMarkdown(source)+'</div>';
    if(isActiveFile(f)){renderContext(state.activeDocument);renderMermaid($("#document-content"));}
   }else{if(!target||!target.isConnected)return;target.textContent=source;}
-  setFileStatus(f,"Snapshot loaded · "+bytes(new Blob([source]).size)+" · source commit "+String(f.source_commit||"").slice(0,12));
+  setFileStatus(f,(snapshotUrl(f)?"Snapshot":"Upstream source")+" loaded · "+bytes(new Blob([source]).size)+" · source commit "+String(f.source_commit||"").slice(0,12));
  }catch(e){
   if(ext==="svg"&&svgSource&&svgSource.isConnected)svgSource.textContent="Unable to load SVG source: "+e.message;
   else if(mermaidNode&&mermaidNode.isConnected){mermaidNode.textContent="Mermaid source could not be loaded.";const box=mermaidNode.closest(".mermaid-container");if(box&&!box.querySelector(".diagram-error")){const p=document.createElement("p");p.className="diagram-error";p.textContent="Unable to load diagram source: "+e.message;box.appendChild(p);}}
-  else if(target&&target.isConnected)target.outerHTML='<div class="snapshot-error">Snapshot unavailable: '+esc(e.message)+' · <a href="'+esc(rawFileUrl(f))+'" target="_blank" rel="noopener noreferrer">Open original file ↗</a></div>';
-  setFileStatus(f,"Snapshot load failed · "+e.message);
+  else if(target&&target.isConnected)target.outerHTML='<div class="snapshot-error">Source unavailable: '+esc(e.message)+' · <a href="'+esc(rawFileUrl(f))+'" target="_blank" rel="noopener noreferrer">Open original file ↗</a></div>';
+  setFileStatus(f,(snapshotUrl(f)?"Snapshot":"Upstream source")+" load failed · "+e.message);
  }
 }
 function renderHome(){
@@ -210,7 +215,7 @@ function renderTabs(){
  $("#tab-strip").innerHTML=state.tabs.map(t=>{const m=label(t);return '<div class="tab '+(t.id===state.activeId?"active":"")+'" role="presentation"><button class="tab-label" role="tab" aria-selected="'+(t.id===state.activeId)+'" type="button" data-activate-tab="'+esc(t.id)+'" title="'+esc(m.full)+'"><span class="tab-icon" aria-hidden="true">'+m.icon+'</span><span class="tab-copy"><span class="tab-title">'+esc(m.primary)+'</span><span class="tab-subtitle">'+esc(m.secondary)+'</span></span></button><button class="tab-close" type="button" data-close-tab="'+esc(t.id)+'" aria-label="Close '+esc(m.full)+'" title="Close tab">×</button></div>';}).join("");
 }
 function openNote(n){const t=createTab(noteId(n),noteTitle(n),"note",n.path);activateDocument(t,renderNote(n),{type:"note",note:n},"Wiki note · Hub-managed Markdown");try{history.replaceState(null,"",BASE+"#"+encodeURIComponent(n.path));}catch(_){}closeMobilePanels();}
-function openFile(f){if(!f||!f.path){setStatus("Cannot open file: invalid catalog record");return;}if(!snapshotUrl(f)){window.open(rawFileUrl(f),"_blank","noopener,noreferrer");setStatus("No published snapshot · opened authoritative source in a new tab");return;}const t=createTab(fileId(f),f.path.split("/").pop(),"file",f);activateDocument(t,renderFile(f),{type:"file",item:f},f.content_available?"Loading snapshot · source commit "+String(f.source_commit||"").slice(0,12):"Indexed metadata only · open authoritative source from provenance");if(["html","htm"].includes(String(f.extension||"").toLowerCase()))loadHtmlPreview(f);else loadFileBody(f);closeMobilePanels();}
+function openFile(f){if(!f||!f.path){setStatus("Cannot open file: invalid catalog record");return;}const t=createTab(fileId(f),f.path.split("/").pop(),"file",f);activateDocument(t,renderFile(f),{type:"file",item:f},snapshotUrl(f)?"Loading published snapshot · source commit "+String(f.source_commit||"").slice(0,12):"Loading upstream source on demand · source commit "+String(f.source_commit||"").slice(0,12));if(["html","htm"].includes(String(f.extension||"").toLowerCase()))loadHtmlPreview(f);else loadFileBody(f);closeMobilePanels();}
 function openRepository(r){const t=createTab(repoId(r),r.name,"repository",r);activateDocument(t,renderRepository(r),{type:"repository",repo:r},"Verified-public repository · "+r.owner+"/"+r.name);closeMobilePanels();}
 function renderPrivateVault(){
  return '<article class="document private-vault-page"><div class="doc-eyebrow"><span class="doc-kind">AUTHENTICATED WORKSPACE</span><span>·</span><span>Private sources</span></div><h1>Private Vault</h1><p class="doc-description">Изолированное пространство для приватных GitHub-репозиториев. Публичный каталог и Private Vault не должны смешивать индексы, метаданные или содержимое.</p><div class="vault-status-card"><div class="vault-status-icon">▣</div><div><strong>Подключение не настроено</strong><span>Текущая версия EKH работает как статический GitHub Pages site и не имеет серверного компонента авторизации.</span></div><span class="vault-state">LOCKED</span></div><div class="vault-actions"><a class="vault-action" href="https://github.com/settings/applications" target="_blank" rel="noopener noreferrer">GitHub OAuth applications ↗</a><a class="vault-action secondary" href="https://github.com/vitoldsvisvaldis-bit/engineering-knowledge-hub/blob/main/wiki/Private-vault.md" target="_blank" rel="noopener noreferrer">Vault architecture ↗</a></div><h2>Что требуется для подключения</h2><div class="vault-step-grid"><section class="vault-step"><b>01 · Identity</b><strong>GitHub App / OAuth</strong><p>Пользовательская авторизация с минимальными read-only permissions: Metadata и Contents.</p></section><section class="vault-step"><b>02 · Backend</b><strong>Credential boundary</strong><p>Секреты и access tokens хранятся только на сервере. Никаких токенов в HTML, JS или Pages artifacts.</p></section><section class="vault-step"><b>03 · Private index</b><strong>Isolated storage</strong><p>Отдельные private catalog, cache и search index с проверкой доступа на каждом запросе.</p></section><section class="vault-step"><b>04 · Audit</b><strong>Observable access</strong><p>Явные статусы подключения, срок действия сессии, ошибки доступа и журнал операций без утечки содержимого.</p></section></div><div class="callout"><div class="callout-title">Текущий статус</div><p>Private repository support — NOT IMPLEMENTED. Это не проблема прав доступа в текущем интерфейсе: публичный Pages deployment принципиально не может безопасно использовать токен, который хранится в браузере.</p></div><p>Следующий инженерный этап — отдельный backend для Private Vault. Его можно развернуть отдельно от публичного EKH, не меняя источник истины: GitHub.</p></article>';
@@ -265,7 +270,7 @@ document.addEventListener("click",event=>{
  const t=event.target instanceof Element?event.target:event.target&&event.target.parentElement;if(!t)return;
  const n=t.closest("[data-open-note]");if(n){const x=state.notes.find(v=>v.path===n.dataset.openNote);if(x)openNote(x);return;}
  const r=t.closest("[data-open-repo]");if(r){const key=r.dataset.openRepo.replace(/^repo:/,""),x=state.repositories.find(v=>v.owner+"/"+v.name===key);if(x)openRepository(x);return;}
- const f=t.closest("[data-open-file-index]");if(f){const x=state.files[Number(f.dataset.openFileIndex)];if(x){if(!snapshotUrl(x))return;try{openFile(x);event.preventDefault();}catch(error){console.error("[EKH file open]",error);setStatus("Viewer failed · use the source link to open the original");}}return;}
+ const f=t.closest("[data-open-file-index]");if(f){const x=state.files[Number(f.dataset.openFileIndex)];if(x){try{openFile(x);event.preventDefault();}catch(error){console.error("[EKH file open]",error);setStatus("Viewer failed · use the source link to open the original");}}return;}
  const w=t.closest("[data-target]");if(w){openTarget(w.dataset.target);return;}
  const v=t.closest("[data-view]");if(v){renderView(v.dataset.view);return;}
  const g=t.closest("[data-toggle-repo]");if(g){const key=g.dataset.toggleRepo,child=[...document.querySelectorAll("[data-repo-children]")].find(x=>x.dataset.repoChildren===key);if(child){const open=child.classList.toggle("expanded");g.querySelector(".tree-toggle").textContent=open?"▾":"▸";}return;}
