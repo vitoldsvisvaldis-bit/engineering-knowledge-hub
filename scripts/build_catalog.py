@@ -11,7 +11,6 @@ ROOT = Path(__file__).resolve().parents[1]
 API = "https://api.github.com"
 SHA40 = re.compile(r"^[0-9a-f]{40}$")
 MAX_CONTENT_BYTES = 2_000_000
-ALLOWED_EXTENSIONS = set(["md","mdx","txt","rst","adoc","html","htm","css","js","mjs","ts","tsx","jsx","json","jsonl","yaml","yml","toml","xml","csv","tsv","ini","conf","py","c","h","cpp","hpp","rs","go","ino","sol","sh","bat","svg","pdf","png","jpg","jpeg","webp","gif","avif"])
 DENIED_PARTS = {".env", ".git", "secrets", "secret", "credentials", "credential", "private", "tokens"}
 CONTENT_ROOT = ROOT / "content"
 
@@ -38,12 +37,12 @@ def category(path):
     if ext in {"css","html","htm"}: return "web-asset"
     return "other"
 
-def safe_snapshot(owner, repo, commit_sha, path):
+def safe_snapshot(owner, repo, commit_sha, path, allowed_extensions):
     parts = path.split("/")
     lowered = [part.lower() for part in parts]
     ext = Path(path).suffix.lower().lstrip(".")
     if any(part in DENIED_PARTS or part.startswith(".env") for part in lowered): return None
-    if ext not in ALLOWED_EXTENSIONS: return None
+    if ext not in allowed_extensions: return None
     target = CONTENT_ROOT / owner / repo / commit_sha / Path(*parts)
     try: target.resolve().relative_to(CONTENT_ROOT.resolve())
     except ValueError: raise RuntimeError(f"Unsafe content path: {path}")
@@ -64,6 +63,9 @@ def main():
     registry = read_json(ROOT / "config/repositories.json")
     now = datetime.now(timezone.utc).date().isoformat()
     repositories, files, category_counts = [], [], {}
+    policy = registry.get("policy", {})
+    allowed_extensions = {str(x).lower().lstrip(".") for x in policy.get("content_allowlisted_extensions", [])}
+    if not allowed_extensions: raise RuntimeError("Publication policy has no content_allowlisted_extensions; refusing empty content build.")
     if CONTENT_ROOT.exists(): shutil.rmtree(CONTENT_ROOT)
     CONTENT_ROOT.mkdir(parents=True, exist_ok=True)
     for source in sorted(registry["sources"], key=lambda x:(x["owner"].lower(),x["repo"].lower())):
@@ -88,13 +90,15 @@ def main():
             path=blob["path"]; ext=Path(path).suffix.lower().lstrip("."); kind=category(path)
             category_counts[kind]=category_counts.get(kind,0)+1
             encoded_path="/".join(quote(part,safe="") for part in path.split("/"))
-            content_path=safe_snapshot(owner,name,commit_sha,path)
+            content_path=safe_snapshot(owner,name,commit_sha,path,allowed_extensions)
             item={"owner":owner,"repo":name,"path":path,"size_bytes":blob.get("size"),"extension":ext or None,"category":kind,"blob_sha":blob["sha"],"source_commit":commit_sha,"source_tree":tree_sha,"source_url":f"https://github.com/{owner}/{quote(name,safe='')}/blob/{commit_sha}/{encoded_path}","content_url":content_path if content_path else None,"content_available":bool(content_path)}
             files.append(item)
+    content_count=sum(1 for x in files if x["content_available"])
+    if not content_count: raise RuntimeError("No content snapshots were generated; refusing to publish a metadata-only catalog.")
     total_blobs=sum(x["files"] for x in repositories); total_trees=sum(x["directories"] for x in repositories)
     write_json(ROOT/"catalog/repositories.json",{"schema_version":"1.0.0","inventory_date":now,"source":"GitHub REST API; public repository metadata and recursive Git trees","caveat":"Only explicitly registered sources verified public at build time are included. Allowlisted file formats are snapshotted at pinned source commits and served from this site; private repositories are excluded.","totals":{"repositories":len(repositories),"blobs":total_blobs,"trees":total_trees,"entries":total_blobs+total_trees},"repositories":repositories})
-    write_json(ROOT/"catalog/files.json",{"schema_version":"1.0.0","generated_at":now,"status":"public-content-snapshot","source_policy":"verified-public-repositories-and-allowlisted-formats","total_files":len(files),"content_files":sum(1 for x in files if x["content_available"]),"category_counts":category_counts,"sources":[{"owner":x["owner"],"repo":x["name"],"commit_sha":x["commit_sha"],"tree_sha":x["tree_sha"],"file_count":x["files"]} for x in repositories],"files":files})
-    print(f"Built {len(repositories)} public sources, {len(files)} file records, {sum(1 for x in files if x['content_available'])} same-origin content snapshots.")
+    write_json(ROOT/"catalog/files.json",{"schema_version":"1.0.0","generated_at":now,"status":"public-content-snapshot","source_policy":"verified-public-repositories-and-allowlisted-formats","total_files":len(files),"content_files":content_count,"category_counts":category_counts,"sources":[{"owner":x["owner"],"repo":x["name"],"commit_sha":x["commit_sha"],"tree_sha":x["tree_sha"],"file_count":x["files"]} for x in repositories],"files":files})
+    print(f"Built {len(repositories)} public sources, {len(files)} file records, {content_count} same-origin content snapshots.")
 
 if __name__=="__main__":
     try: main()
