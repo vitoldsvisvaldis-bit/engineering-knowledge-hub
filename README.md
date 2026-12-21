@@ -1,46 +1,69 @@
 # Engineering Knowledge Hub
 
-A static, traceable discovery layer for engineering knowledge distributed across GitHub repositories.
+An Obsidian-inspired engineering wiki and digital notebook over GitHub repositories. The Hub is a discovery, reading and relationship layer; source repositories remain authoritative.
 
-## Principles
+## Current capabilities
 
-- Source repositories remain authoritative; this Hub is an index, not a replacement.
-- Only repositories verified as public are listed in this public Hub.
-- Private repositories and their identifiers are excluded from the public registry.
-- The file catalog stores paths, sizes, hashes and source commit references. Only explicitly allowlisted file formats from verified-public repositories are snapshotted for same-origin in-page viewing; private repositories are excluded.
-- Every indexed artifact retains its source repository, path, branch/ref and commit SHA.
-- Generated catalogs are reproducible build artifacts.
-- HTML previews must be sandboxed; Markdown and SVG must be rendered with a safe policy.
-- Secrets, credentials, personal data and private-source content must never enter the public catalog.
+- Three-pane workspace: Explorer, Notebook and Overview.
+- Wiki notes stored as Markdown under `wiki/`, versioned in this repository.
+- Multi-tab document workspace and reading mode.
+- Repository explorer for registered public repositories.
+- Indexed file viewer for commit-pinned public snapshots.
+- Global search across wiki note content, repository names and indexed file paths.
+- Document outline, backlinks from explicit wiki links, and a lightweight backlink map.
+- Provenance panel with repository, path, source commit, tree SHA, blob SHA and snapshot status.
+- Responsive mobile explorer and overview drawers.
 
-## Current status
+## Source-of-truth and provenance
 
-**Public catalog + allowlisted content snapshots.** The build inventories verified-public repositories and publishes same-origin snapshots for allowlisted formats within the configured size limit. Repository tree counts and file records are point-in-time snapshots. Private sources are deliberately excluded.
+- Git repositories remain authoritative for source code, models and engineering artifacts.
+- Wiki notes are curated context and must not silently replace upstream source files.
+- Public artifact records retain source repository, path, commit SHA, tree SHA, blob SHA and size where available.
+- Snapshots are read-only study copies pinned to source commits.
+- The public catalog includes only sources explicitly registered and verified public during the build.
 
-## GitHub Pages
+## Security boundary
 
-The site is deployed by GitHub Actions from the repository root. The workflow attempts to enable Pages automatically using its scoped `pages: write` permission. If GitHub account or repository policy prevents this, enable it manually in repository Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+- Private repositories and their identifiers are excluded from the public registry and Pages artifacts.
+- Never put a GitHub token or other credential in browser JavaScript, HTML, public JSON or Pages artifacts.
+- Private-repository support is not implemented. The proposed Private Knowledge Vault is documented in `wiki/Private-vault.md` and requires a separate authenticated backend, isolated storage and explicit access policy.
+- HTML previews and unsafe embedded content must remain isolated; Markdown is rendered with HTML escaping.
 
-## Structure
+## Workspace navigation
 
-- `config/repositories.json` — public source registry and publication policy.
-- `catalog/repositories.json` — inspected repository inventory.
-- `catalog/files.json` — path-level file catalog with provenance and snapshot availability metadata.
-- `content/` — build-generated, commit-pinned snapshots of allowlisted public files; generated at deployment time.
-- `catalog/relationships.json` — evidence-backed relationships (currently empty).
-- `assets/` — site styles and application code.
-- `scripts/build_catalog.py` — reproducible public-source path inventory builder.
-- `scripts/validate_catalog.py` — validation and publication guardrails.
-- `.github/workflows/pages.yml` — validation and Pages deployment.
+- `wiki/Start-here.md` — workspace landing page.
+- `wiki/Architecture.md` — knowledge entities, provenance and system boundaries.
+- `wiki/Research-workflow.md` — inspection and evidence workflow.
+- `wiki/Private-vault.md` — proposed design only; not an active private access feature.
+
+## Repository structure
+
+- `config/repositories.json` — explicitly registered public sources and publication policy.
+- `catalog/repositories.json` — generated public repository inventory.
+- `catalog/files.json` — generated file index and provenance.
+- `catalog/relationships.json` — explicitly reviewed relationship records; currently empty.
+- `content/` — generated, commit-pinned snapshots of allowlisted public files.
+- `wiki/` — Hub-managed Markdown notes.
+- `assets/css/site.css` — workspace styling.
+- `assets/js/app.js` — notebook runtime.
+- `scripts/build_catalog.py` — public catalog and snapshot builder.
+- `scripts/validate_catalog.py` — catalog and snapshot validation.
+- `.github/workflows/pages.yml` — validation and GitHub Pages deployment.
+
+## Known scope limits
+
+- Search covers wiki note text, repository names and indexed file paths. It does not yet perform full-text indexing across every source snapshot.
+- Relationship graph is intentionally limited to explicit links; no semantic relationships are invented.
+- Wiki notes are edited through Git in this release; there is no in-browser write/sync editor.
+- Tabs are session-local and are not yet persisted as a personal workspace.
+- No authenticated private vault or private-repository index exists.
 
 ## Local validation
 
-Requires Python 3.11+.
+Requires Python 3.11+ and Node.js for JavaScript syntax validation.
 
 ```bash
+node --check assets/js/app.js
 python3 scripts/validate_catalog.py
+python3 scripts/validate_workspace.py
 ```
-
-## Publication policy
-
-All public sources currently use metadata-only publication mode: paths and provenance are indexed, but file contents are not copied into the Hub. Content extraction, previews, semantic indexing and cross-repository relationships require separate review and explicit path allowlists. Private repositories require a separate non-public workflow and must never be published through a broad token.
