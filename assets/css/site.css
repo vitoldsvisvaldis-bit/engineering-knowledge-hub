@@ -12,3 +12,21 @@ html{scroll-behavior:smooth;scroll-padding-top:82px}
 .browse-files:hover{border-color:var(--accent)}
 .back-top{position:fixed;right:18px;bottom:18px;z-index:15;padding:9px 13px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);box-shadow:0 4px 18px #0005;font-size:13px}
 @media(max-width:600px){.site-nav{margin-left:-14px;margin-right:-14px;padding:10px 14px}.site-nav a{padding:7px 11px}.back-top{right:12px;bottom:12px}}
+
+.file-open{border:0;background:transparent;color:var(--accent);font:inherit;text-align:left;padding:0;cursor:pointer;overflow-wrap:anywhere}
+.file-open:hover{text-decoration:underline}
+.content-viewer{margin:22px 0;padding:18px;background:var(--panel);border:1px solid var(--accent);border-radius:14px;scroll-margin-top:82px}
+.content-viewer[hidden]{display:none}
+.viewer-toolbar{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.viewer-toolbar h3{margin:4px 0;font-size:20px;overflow-wrap:anywhere}
+.viewer-close{background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px 12px;cursor:pointer}
+.viewer-status{margin:12px 0;color:var(--muted);font-size:13px}
+.viewer-content{min-width:0;overflow:auto}
+.viewer-code,.md-code{max-height:70vh;overflow:auto;background:#080d18;border:1px solid var(--line);border-radius:9px;padding:15px;color:var(--text);font:13px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}
+.viewer-frame{display:block;width:100%;height:min(75vh,850px);border:1px solid var(--line);border-radius:9px;background:#fff}
+.viewer-image{display:block;max-width:100%;max-height:75vh;margin:auto;object-fit:contain}
+.markdown-body{max-width:900px;line-height:1.7;overflow-wrap:anywhere}
+.markdown-body h1,.markdown-body h2,.markdown-body h3{margin:1.3em 0 .5em}
+.markdown-body p{margin:.8em 0}
+.markdown-body blockquote{margin:1em 0;padding:8px 14px;border-left:3px solid var(--accent);color:var(--muted);background:var(--panel2)}
+.markdown-body li{margin:.25em 0}
