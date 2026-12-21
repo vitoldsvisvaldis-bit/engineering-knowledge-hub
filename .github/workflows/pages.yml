@@ -31,6 +31,8 @@ jobs:
         run: |
           test -s assets/js/app.js
           node --check assets/js/app.js
+      - name: Validate workspace and wiki
+        run: python scripts/validate_workspace.py
       - name: Validate catalogs
         run: python scripts/validate_catalog.py
       - name: Configure Pages
