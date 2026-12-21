@@ -1,179 +1,194 @@
 document.documentElement.dataset.ekhAppLoaded = "true";
-window.addEventListener("error", event => console.error("[EKH runtime]", event.message, event.filename, event.lineno));
-window.addEventListener("unhandledrejection", event => console.error("[EKH async]", event.reason));
-
-async function loadJSON(path) {
-  const response = await fetch(path, { cache: "no-store" });
-  if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
-  return response.json();
+"use strict";
+const BASE="/engineering-knowledge-hub/";
+const NOTE_PATHS=["wiki/Start-here.md","wiki/Architecture.md","wiki/Research-workflow.md","wiki/Private-vault.md"];
+const state={notes:[],repositories:[],files:[],relationships:[],tabs:[],activeId:null,activeDocument:null,searchItems:[],searchIndex:0,searchMatches:[],readingMode:false};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const noteId=n=>"note:"+n.path, repoId=r=>"repo:"+r.owner+"/"+r.name, fileId=f=>"file:"+f.owner+"/"+f.repo+"/"+f.path;
+const byId=id=>state.tabs.find(t=>t.id===id);
+function setStatus(s){$("#document-status").textContent=s;}
+async function loadJSON(path){const r=await fetch(new URL(path,document.baseURI),{cache:"no-store"});if(!r.ok)throw new Error(path+" HTTP "+r.status);return r.json();}
+async function loadText(path){const r=await fetch(new URL(path,document.baseURI),{cache:"no-cache"});if(!r.ok)throw new Error(path+" HTTP "+r.status);return r.text();}
+function noteTitle(n){const m=n.content.match(/^---\s*[\s\S]*?^title:\s*["']?(.+?)["']?\s*$/m);return m?m[1]:n.path.split("/").pop().replace(/\.md$/i,"").replace(/[-_]/g," ");}
+function stripFrontMatter(s){return s.replace(/^---\s*\n[\s\S]*?\n---\s*\n?/,"");}
+function slug(s){return String(s).toLowerCase().trim().replace(/[^\p{L}\p{N}\s-]/gu,"").replace(/\s+/g,"-");}
+function safeHref(s){try{const u=new URL(s,document.baseURI);return ["http:","https:","mailto:"].includes(u.protocol)?u.href:"#";}catch(_){return "#";}}
+function inlineMarkdown(s){
+ const tokens=[];let v=esc(s);
+ v=v.replace(/\[\[([^\]]+)\]\]/g,(_,target)=>{const i=tokens.push('<button type="button" class="wiki-link" data-target="'+esc(target.trim())+'">'+esc(target.split("/").pop().replace(/\.md$/i,"").replace(/[-_]/g," "))+'</button>')-1;return "%%WIKI"+i+"%%";});
+ v=v.replace(/\x60([^\x60]+)\x60/g,"<code>$1</code>");
+ v=v.replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>").replace(/\*([^*]+)\*/g,"<em>$1</em>");
+ v=v.replace(/\[([^\]]+)\]\(([^)]+)\)/g,(_,label,url)=>'<a href="'+safeHref(url)+'" target="_blank" rel="noopener noreferrer">'+label+"</a>");
+ return v.replace(/%%WIKI(\d+)%%/g,(_,i)=>tokens[Number(i)]||"");
 }
-function esc(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-  })[char]);
+function renderMarkdown(source){
+ const lines=stripFrontMatter(source).replace(/\r\n?/g,"\n").split("\n"),out=[];
+ let para=[],list=[],ordered=false,code=[],inCode=false,lang="";
+ function fp(){if(para.length){out.push("<p>"+para.map(inlineMarkdown).join("<br>")+"</p>");para=[];}}
+ function fl(){if(list.length){const tag=ordered?"ol":"ul";out.push("<"+tag+">"+list.map(x=>"<li>"+inlineMarkdown(x)+"</li>").join("")+"</"+tag+">");list=[];}}
+ for(const line of lines){
+  const fence=line.match(/^\s*\x60{3}([\w+-]*)\s*$/);
+  if(fence&&!inCode){fp();fl();inCode=true;lang=fence[1];code=[];continue;}
+  if(/^\s*\x60{3}\s*$/.test(line)&&inCode){out.push('<pre><code class="language-'+esc(lang)+'">'+esc(code.join("\n"))+"</code></pre>");inCode=false;continue;}
+  if(inCode){code.push(line);continue;}
+  if(!line.trim()){fp();fl();continue;}
+  const h=line.match(/^(#{1,4})\s+(.+)$/);
+  if(h){fp();fl();const n=h[1].length,id=slug(h[2]);out.push("<h"+n+' id="'+esc(id)+'">'+inlineMarkdown(h[2])+"</h"+n+">");continue;}
+  const u=line.match(/^\s*[-*+]\s+(.+)$/),o=line.match(/^\s*\d+[.)]\s+(.+)$/);
+  if(u||o){fp();const next=!!o;if(list.length&&ordered!==next)fl();ordered=next;list.push((u||o)[1]);continue;}
+  const q=line.match(/^\s*>\s?(.*)$/);
+  if(q){fp();fl();out.push("<blockquote><p>"+inlineMarkdown(q[1])+"</p></blockquote>");continue;}
+  if(/^\s*---+\s*$/.test(line)){fp();fl();out.push("<hr>");continue;}
+  para.push(line);
+ }
+ fp();fl();if(inCode)out.push("<pre><code>"+esc(code.join("\n"))+"</code></pre>");
+ return out.join("\n");
 }
-function fmtBytes(bytes) {
-  if (bytes == null) return "size n/a";
-  if (bytes < 1024) return `${bytes} B`;
-  return `${(bytes / 1024).toFixed(1)} KB`;
+function bytes(n){if(n==null)return "size n/a";if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";return (n/1048576).toFixed(2)+" MB";}
+function renderNote(n){return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">WIKI NOTE</span><span>·</span><span>Hub-managed Markdown</span></div><h1>'+esc(noteTitle(n))+'</h1><div class="doc-meta"><span class="meta-chip">Markdown</span><span class="meta-chip">'+esc(n.path)+'</span><span class="meta-chip">Versioned in EKH</span></div>'+renderMarkdown(n.content)+'<div class="doc-footer">Wiki page · '+esc(n.path)+' · Versioned in the EKH repository</div></article>';}
+function renderFile(f){
+ const ext=String(f.extension||"").toLowerCase(),url=f.content_url?new URL(f.content_url,document.baseURI).toString():"";
+ let body=!f.content_available||!url?'<div class="empty-state">This file is indexed but no public in-page snapshot is available. Use the source link to inspect the authoritative version.</div>':["png","jpg","jpeg","gif","webp","avif"].includes(ext)?'<img src="'+esc(url)+'" alt="'+esc(f.path)+'">':ext==="pdf"?'<iframe class="viewer-frame" src="'+esc(url)+'" title="'+esc(f.path)+'"></iframe>':'<pre id="source-file-content"><code>Loading source content…</code></pre>';
+ return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">'+esc(f.category)+'</span><span>·</span><span>Commit-pinned source artifact</span></div><h1>'+esc(f.path.split("/").pop())+'</h1><p class="doc-description">'+esc(f.path)+'</p><div class="doc-meta"><span class="meta-chip">'+esc(f.owner+"/"+f.repo)+'</span><span class="meta-chip">'+esc(ext||"no extension")+'</span><span class="meta-chip">'+esc(bytes(f.size_bytes))+'</span></div>'+body+'<div class="doc-footer">Read-only snapshot · upstream Git repository remains authoritative.</div></article>';
 }
-function showError(selector, label, error) {
-  const root=document.querySelector(selector);
-  if(root) root.innerHTML=`<div class="empty">${esc(label)} failed to load: ${esc(error?.message||error)}. Check the page URL and reload.</div>`;
-  console.error("[Engineering Knowledge Hub] "+label+" load failed",error);
+async function loadFileBody(f){
+ if(!f.content_available||!f.content_url||f.size_bytes>1500000||["png","jpg","jpeg","gif","webp","avif","pdf"].includes(String(f.extension||"").toLowerCase()))return;
+ const target=$("#source-file-content");if(!target)return;
+ try{const r=await fetch(new URL(f.content_url,document.baseURI),{cache:"force-cache"});if(!r.ok)throw new Error("HTTP "+r.status);const s=await r.text();const ext=String(f.extension||"").toLowerCase();if(["md","mdx","markdown"].includes(ext))target.parentElement.outerHTML='<div class="document markdown-source">'+renderMarkdown(s)+'</div>';else target.textContent=s;}
+ catch(e){target.textContent="Unable to load snapshot: "+e.message;}
 }
-function renderRepos(items) {
-  const query=document.querySelector("#search").value.trim().toLowerCase();
-  const owner=document.querySelector("#owner").value;
-  const filtered=items.filter(item=>(!owner||item.owner===owner)&&(!query||(item.name+" "+item.owner).toLowerCase().includes(query)));
-  const root=document.querySelector("#repositories");
-  root.innerHTML=filtered.length?filtered.map(item=>{
-    const url="https://github.com/"+encodeURIComponent(item.owner)+"/"+encodeURIComponent(item.name);
-    return `<article class="repo"><span class="tag">verified public</span><h3><a href="${url}" target="_blank" rel="noopener noreferrer">${esc(item.owner)}/${esc(item.name)}</a></h3><div class="counts"><span>${Number(item.files).toLocaleString()} files</span><span>${Number(item.directories).toLocaleString()} directories</span></div><p>Tree SHA: <code>${esc(item.tree_sha)}</code></p><button class="browse-files" type="button" data-owner="${esc(item.owner)}" data-repo="${esc(item.name)}">Browse indexed files →</button></article>`;
-  }).join(""):'<div class="empty">No repositories match this filter.</div>';
-  document.querySelector("#result-count").textContent=filtered.length+" / "+items.length+" repositories";
+function renderHome(){
+ const cards=state.notes.map(n=>'<button class="home-card" type="button" data-open-note="'+esc(n.path)+'"><span class="card-kicker">WIKI NOTE</span><h3>'+esc(noteTitle(n))+'</h3><p>'+esc(n.path)+'</p></button>').join("");
+ const repos=state.repositories.slice(0,6).map(r=>'<button class="repo-row" type="button" data-open-repo="'+esc(repoId(r))+'"><span class="repo-icon">◫</span><span class="repo-row-main"><strong>'+esc(r.owner+"/"+r.name)+'</strong><span>'+Number(r.files||0).toLocaleString()+' indexed paths · '+Number(r.directories||0).toLocaleString()+' directories</span></span><span class="repo-row-count">↗</span></button>').join("");
+ return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">ENGINEERING WORKSPACE</span><span>·</span><span>Public knowledge index</span></div><h1>Engineering Knowledge Hub</h1><p class="doc-description">A connected engineering notebook for research, system architecture, code, documentation, models and validation evidence. Source repositories remain authoritative.</p><div class="overview-card"><div class="overview-stat"><strong>'+state.repositories.length+'</strong><span>Verified public repositories</span></div><div class="overview-stat"><strong>'+state.files.length.toLocaleString()+'</strong><span>Indexed file records</span></div><div class="overview-stat"><strong>'+state.files.filter(x=>x.content_available).length.toLocaleString()+'</strong><span>Readable snapshots</span></div><div class="overview-stat"><strong>'+state.notes.length+'</strong><span>Wiki notes</span></div></div><div class="callout"><div class="callout-title">Publication boundary</div><p>Only explicitly registered repositories verified as public during the build are included. Private sources are excluded. Source content is read-only and pinned to a Git commit.</p></div><section class="home-section"><div class="home-section-title"><h2>Knowledge notebook</h2><button type="button" data-view="notes">Browse notes →</button></div><div class="home-grid">'+cards+'</div></section><section class="home-section"><div class="home-section-title"><h2>Public repositories</h2><button type="button" data-view="repositories">View all →</button></div><div class="repo-list">'+repos+'</div></section><div class="doc-footer">Catalog generated from verified public GitHub sources. This Hub is an index and study interface, not a replacement for upstream repositories.</div></article>';
 }
-let indexedFiles=[];
-function renderFiles(items) {
-  const query=document.querySelector("#file-search").value.trim().toLowerCase();
-  const repo=document.querySelector("#file-repo").value;
-  const category=document.querySelector("#file-category").value;
-  const filtered=items.map((item,index)=>({item,index})).filter(({item})=>
-    (!repo||item.owner+"/"+item.repo===repo)&&(!category||item.category===category)&&
-    (!query||(item.path+" "+item.repo+" "+item.owner).toLowerCase().includes(query))
-  );
-  const root=document.querySelector("#files");
-  root.innerHTML=filtered.length?filtered.map(({item,index})=>
-    '<article class="file"><div class="file-head"><button type="button" class="file-open" data-file-index="'+index+'">'+esc(item.path)+'</button><span class="tag">'+esc(item.category)+'</span></div><div class="meta">'+esc(item.owner)+"/"+esc(item.repo)+" · "+fmtBytes(item.size_bytes)+" · commit "+esc(String(item.source_commit||"").slice(0,8))+'</div></article>'
-  ).join(""):'<div class="empty">No indexed files match this filter.</div>';
-  document.querySelector("#file-result-count").textContent=filtered.length+" files";
+function renderNotes(){return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">KNOWLEDGE PAGES</span></div><h1>Wiki notes</h1><p class="doc-description">Curated engineering context, architecture decisions and research methodology maintained alongside the public index.</p><div class="home-grid">'+state.notes.map(n=>'<button class="home-card" type="button" data-open-note="'+esc(n.path)+'"><span class="card-kicker">WIKI NOTE</span><h3>'+esc(noteTitle(n))+'</h3><p>'+esc(n.path)+'</p></button>').join("")+'</div></article>';}
+function renderRepositories(){return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">SOURCE REGISTRY</span></div><h1>Repositories</h1><p class="doc-description">Verified-public GitHub repositories registered in this deployment.</p><div class="repo-list">'+state.repositories.map(r=>'<button class="repo-row" type="button" data-open-repo="'+esc(repoId(r))+'"><span class="repo-icon">◫</span><span class="repo-row-main"><strong>'+esc(r.owner+"/"+r.name)+'</strong><span>'+Number(r.files||0).toLocaleString()+' files · '+Number(r.directories||0).toLocaleString()+' directories · '+esc(r.default_branch||"default branch")+'</span></span><span class="repo-row-count">Open →</span></button>').join("")+'</div></article>';}
+function renderFiles(){return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">ARTIFACT INDEX</span></div><h1>Indexed files</h1><p class="doc-description">Commit-pinned files discovered in public repositories.</p><div class="repo-list">'+state.files.map((f,i)=>'<button class="repo-row" type="button" data-open-file-index="'+i+'"><span class="repo-icon">▧</span><span class="repo-row-main"><strong>'+esc(f.path)+'</strong><span>'+esc(f.owner+"/"+f.repo)+' · '+esc(f.category)+' · '+esc(bytes(f.size_bytes))+'</span></span><span class="repo-row-count">'+(f.content_available?"Snapshot":"Metadata")+'</span></button>').join("")+'</div></article>';}
+function renderRepository(r){
+ const files=state.files.filter(f=>f.owner===r.owner&&f.repo===r.name);
+ const rows=files.slice(0,160).map(f=>'<button class="repo-row" type="button" data-open-file-index="'+state.files.indexOf(f)+'"><span class="repo-icon">▧</span><span class="repo-row-main"><strong>'+esc(f.path)+'</strong><span>'+esc(f.category)+' · '+esc(bytes(f.size_bytes))+'</span></span><span class="repo-row-count">'+(f.content_available?"Read":"Indexed")+'</span></button>').join("");
+ return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">PUBLIC REPOSITORY</span><span>·</span><span>'+esc(r.default_branch||"default branch")+'</span></div><h1>'+esc(r.owner+"/"+r.name)+'</h1><p class="doc-description">Repository inventory at the indexed source revision. The upstream GitHub repository remains authoritative.</p><div class="doc-meta"><span class="meta-chip">'+Number(r.files||0).toLocaleString()+' files</span><span class="meta-chip">'+Number(r.directories||0).toLocaleString()+' directories</span><span class="meta-chip">Verified public</span></div><div class="callout"><div class="callout-title">Source identity</div><p>Tree SHA: <code>'+esc(r.tree_sha||"unavailable")+'</code></p><p>Commit SHA: <code>'+esc(r.commit_sha||"unavailable")+'</code></p><p><a href="https://github.com/'+encodeURIComponent(r.owner)+'/'+encodeURIComponent(r.name)+'" target="_blank" rel="noopener noreferrer">Open upstream repository ↗</a></p></div><h2>Indexed files ('+files.length+')</h2><div class="repo-list">'+(rows||'<div class="empty-state">No file records found.</div>')+'</div>'+(files.length>160?'<p class="muted-small">Showing first 160 entries. Use global search for other paths.</p>':"")+'</article>';
 }
-function rawFileURL(item) {
-  if (!item.content_available || !item.content_url) throw new Error("No same-origin content snapshot is available for this file.");
-  return new URL(item.content_url, document.baseURI).toString();
+function findNote(target){
+ const c=target.replace(/^wiki:/,"").replace(/^wiki\//,"").replace(/\.md$/i,"").toLowerCase();
+ return state.notes.find(n=>n.path.replace(/^wiki\//,"").replace(/\.md$/i,"").toLowerCase()===c||noteTitle(n).toLowerCase()===c);
 }
-function renderMarkdown(source) {
-  const normalized = source.replace(/\r\n?/g, "\n");
-  const blocks = normalized.split(/\n{2,}/);
-  return blocks.map(block => {
-    const trimmed = block.trim();
-    if (!trimmed) return "";
-    const fence = trimmed.match(/^\x60{3}([\w+-]*)\n([\s\S]*?)\x60{3}$/);
-    if (fence) return '<pre class="md-code"><code>' + esc(fence[2]) + '</code></pre>';
-    const heading = trimmed.match(/^(#{1,6})\s+(.+)$/);
-    if (heading) return "<h" + heading[1].length + ">" + esc(heading[2]) + "</h" + heading[1].length + ">";
-    if (/^[-*+]\s/m.test(trimmed)) {
-      const lines = trimmed.split("\n");
-      return "<ul>" + lines.map(line => line.match(/^[-*+]\s+(.+)$/)).filter(Boolean).map(match => "<li>" + esc(match[1]) + "</li>").join("") + "</ul>";
-    }
-    if (/^>\s?/m.test(trimmed)) return "<blockquote>" + esc(trimmed.replace(/^>\s?/gm, "")) + "</blockquote>";
-    return "<p>" + esc(trimmed).replace(/\n/g, "<br>") + "</p>";
-  }).join("\n");
+function openTarget(target){
+ const v=target.trim();
+ if(v.startsWith("wiki/")||v.startsWith("wiki:")){const n=findNote(v);if(n)openNote(n);else setStatus("Wiki target not found: "+v);return;}
+ if(v.startsWith("repo:")){const k=v.slice(5),r=state.repositories.find(x=>x.owner+"/"+x.name===k);if(r)openRepository(r);else setStatus("Repository not in public index: "+k);return;}
+ if(v.startsWith("file:")){const k=v.slice(5),f=state.files.find(x=>x.owner+"/"+x.repo+"/"+x.path===k);if(f)openFile(f);else setStatus("File not in public index: "+k);return;}
+ const n=findNote(v);if(n)openNote(n);else setStatus("Unresolved wiki link: "+v);
 }
-function setViewerStatus(message) {
-  document.querySelector("#viewer-status").textContent=message;
+function createTab(id,title,type,ref){let t=state.tabs.find(x=>x.id===id);if(!t){t={id,title,type,ref};state.tabs.push(t);}state.activeId=id;return t;}
+function sourceField(label,value){return '<div class="source-field"><span>'+esc(label)+'</span><strong>'+esc(value||"Not recorded")+'</strong></div>';}
+function backlinksFor(d){
+ if(!d||d.type!=="note")return [];
+ const path=d.note.path.replace(/^wiki\//,"").replace(/\.md$/i,"").toLowerCase(),title=noteTitle(d.note).toLowerCase();
+ return state.notes.filter(n=>n.path!==d.note.path&&(n.content.match(/\[\[([^\]]+)\]\]/g)||[]).some(raw=>{const x=raw.slice(2,-2).trim().replace(/^wiki\//,"").replace(/\.md$/i,"").toLowerCase();return x===path||x===title;}));
 }
-async function openFileViewer(item) {
-  const panel=document.querySelector("#content-viewer");
-  const content=document.querySelector("#viewer-content");
-  const title=document.querySelector("#viewer-title");
-  const meta=document.querySelector("#viewer-meta");
-  panel.hidden=false;
-  title.textContent=item.path;
-  meta.textContent=item.owner+"/"+item.repo+" · "+item.category+" · "+fmtBytes(item.size_bytes)+" · source commit "+String(item.source_commit||"").slice(0,12);
-  content.replaceChildren();
-  setViewerStatus("Loading source content…");
-  panel.scrollIntoView({behavior:"smooth",block:"start"});
-  const fileName=String(item.path).split("/").pop();
-  const ext=String(item.extension || (fileName.includes(".") ? fileName.split(".").pop() : "") || "").toLowerCase();
-  let url;
-  try { url=rawFileURL(item); } catch(error) { setViewerStatus(error.message+" This format may be excluded by the publication allowlist or exceed the size limit."); return; }
-  const imageTypes=["png","jpg","jpeg","gif","webp","avif"];
-  if(imageTypes.includes(ext)){
-    const img=document.createElement("img");img.className="viewer-image";img.alt=item.path;img.src=url;
-    img.onload=()=>setViewerStatus("Image loaded from the indexed source commit.");
-    img.onerror=()=>setViewerStatus("Image could not be loaded. The source may be unavailable.");
-    content.append(img);return;
-  }
-  if(ext==="pdf"){
-    const frame=document.createElement("iframe");frame.className="viewer-frame";frame.src=url;frame.title=item.path;
-    content.append(frame);setViewerStatus("PDF preview · source commit pinned.");return;
-  }
-  if(item.size_bytes>1500000){setViewerStatus("Preview limited: file exceeds the 1.5 MB in-page loading limit. Open the source file to inspect it.");return;}
-  try{
-    const response=await fetch(url,{cache:"force-cache"});
-    if(!response.ok) throw new Error("HTTP "+response.status);
-    const source=await response.text();
-    if(ext==="html"||ext==="htm"){
-      const frame=document.createElement("iframe");frame.className="viewer-frame html-preview";frame.setAttribute("sandbox","allow-scripts");frame.title="Isolated HTML preview";
-      frame.srcdoc=source;content.append(frame);
-      setViewerStatus("HTML preview runs in a sandboxed, isolated frame. Scripts cannot access the EKH page or its origin.");return;
-    }
-    if(ext==="svg"){
-      const frame=document.createElement("iframe");frame.className="viewer-frame";frame.setAttribute("sandbox","");frame.title=item.path;
-      frame.srcdoc=source;content.append(frame);setViewerStatus("SVG rendered in an isolated frame.");return;
-    }
-    if(ext==="md"||ext==="mdx"||ext==="markdown"){
-      content.innerHTML='<article class="markdown-body">'+renderMarkdown(source)+'</article>';
-      setViewerStatus("Markdown rendered locally. Raw HTML is escaped; source commit is pinned.");return;
-    }
-    let display=source;
-    if(ext==="json"||ext==="jsonl"){
-      try{display=ext==="json"?JSON.stringify(JSON.parse(source),null,2):source;}catch(_){}
-    }
-    const pre=document.createElement("pre");pre.className="viewer-code";pre.textContent=display;content.append(pre);
-    setViewerStatus("Text content loaded from the indexed source commit.");
-  }catch(error){setViewerStatus("Content load failed: "+error.message+". Check source visibility or CORS availability.");}
+function renderGraph(d,backlinks){
+ if(!d||d.type!=="note"||!backlinks.length){$("#knowledge-map").innerHTML='<div class="graph-empty">No explicit incoming relationships. Links are not inferred.</div>';return;}
+ const nodes=backlinks.slice(0,3),pos=[[22,18],[218,18],[22,104]],cx=120,cy=61;let s='<svg class="graph-svg" viewBox="0 0 240 125" role="img" aria-label="Backlink map">';
+ nodes.forEach((n,i)=>s+='<line class="graph-edge" x1="'+cx+'" y1="'+cy+'" x2="'+pos[i][0]+'" y2="'+pos[i][1]+'"/>');
+ s+='<rect class="graph-node" x="83" y="46" width="74" height="30" rx="6"/><text class="graph-text" x="120" y="64" text-anchor="middle">Current note</text>';
+ nodes.forEach((n,i)=>{const p=pos[i];s+='<rect class="graph-node" x="'+(p[0]-19)+'" y="'+(p[1]-10)+'" width="78" height="24" rx="5"/><text class="graph-text" x="'+(p[0]+20)+'" y="'+(p[1]+5)+'" text-anchor="middle">'+esc(noteTitle(n).slice(0,13))+'</text>';});
+ $("#knowledge-map").innerHTML=s+"</svg>";
 }
-async function loadRepositories(){
-  try{
-    const data=await loadJSON(new URL("catalog/repositories.json?v=20261221-8", document.baseURI).toString());
-    if(!Array.isArray(data.repositories)||!data.totals)throw new Error("Unexpected repositories catalog schema");
-    document.querySelector("#repo-total").textContent=Number(data.totals.repositories).toLocaleString();
-    document.querySelector("#tree-total").textContent=Number(data.totals.trees).toLocaleString();
-    document.querySelector("#inventory-date").textContent=data.inventory_date||"unknown";
-    document.querySelector("#inventory-note").textContent=data.caveat||"";
-    const owners=[...new Set(data.repositories.map(item=>item.owner))].sort();
-    document.querySelector("#owner").innerHTML='<option value="">All owners</option>'+owners.map(owner=>'<option value="'+esc(owner)+'">'+esc(owner)+"</option>").join("");
-    const update=()=>renderRepos(data.repositories);
-    document.querySelector("#search").addEventListener("input",update);
-    document.querySelector("#owner").addEventListener("change",update);update();
-  }catch(error){showError("#repositories","Repository inventory",error);}
+function renderContext(d){
+ const heads=[...$("#document-content").querySelectorAll("h1[id],h2[id],h3[id],h4[id]")];
+ $("#document-outline").innerHTML=heads.length?heads.map(h=>'<button class="outline-link level-'+h.tagName.slice(1)+'" type="button" data-scroll-heading="'+esc(h.id)+'">'+esc(h.textContent)+'</button>').join(""):'<span class="muted-small">No headings in this view</span>';
+ const backs=backlinksFor(d);$("#backlink-count").textContent=backs.length;
+ $("#backlinks").innerHTML=backs.length?backs.map(n=>'<button class="related-link" type="button" data-open-note="'+esc(n.path)+'">↗ '+esc(noteTitle(n))+'</button>').join(""):'<span class="muted-small">No incoming links recorded</span>';
+ if(d&&d.type==="file"){const f=d.item;$("#source-overview").innerHTML=sourceField("Repository",f.owner+"/"+f.repo)+sourceField("Path",f.path)+sourceField("Commit",f.source_commit)+sourceField("Tree SHA",f.source_tree)+sourceField("Blob SHA",f.blob_sha)+sourceField("Size",bytes(f.size_bytes))+sourceField("Snapshot",f.content_available?"Available in public artifact":"Not published")+'<a href="'+esc(f.source_url)+'" target="_blank" rel="noopener noreferrer">Open authoritative source ↗</a>';}
+ else if(d&&d.type==="repository"){const r=d.repo;$("#source-overview").innerHTML=sourceField("Repository",r.owner+"/"+r.name)+sourceField("Visibility","Verified public")+sourceField("Default branch",r.default_branch)+sourceField("Commit",r.commit_sha)+sourceField("Tree SHA",r.tree_sha)+'<a href="https://github.com/'+encodeURIComponent(r.owner)+'/'+encodeURIComponent(r.name)+'" target="_blank" rel="noopener noreferrer">Open GitHub repository ↗</a>';}
+ else if(d&&d.type==="note"){$("#source-overview").innerHTML=sourceField("Entity type","Wiki note")+sourceField("Storage","EKH repository")+sourceField("Path",d.note.path)+sourceField("Authority","Hub-managed Markdown")+'<a href="https://github.com/vitoldsvisvaldis-bit/engineering-knowledge-hub/blob/main/'+d.note.path+'" target="_blank" rel="noopener noreferrer">Open note source ↗</a>';}
+ else $("#source-overview").innerHTML='<span class="muted-small">Select a source artifact to inspect its commit, tree and blob identity.</span>';
+ renderGraph(d,backs);
 }
-async function loadFiles(){
-  try{
-    const data=await loadJSON(new URL("catalog/files.json?v=20261221-8", document.baseURI).toString());
-    if(!Array.isArray(data.files)||typeof data.total_files!=="number")throw new Error("Unexpected file catalog schema");
-    indexedFiles=data.files;
-    if (Number(data.content_files || 0) < 1 || data.status !== "public-content-snapshot") throw new Error("Published catalog contains no verified in-page content snapshots (status: " + String(data.status || "missing") + ").");
-    document.querySelector("#file-total").textContent=Number(data.total_files).toLocaleString()+" · "+Number(data.content_files||0).toLocaleString()+" with in-page content";
-    const repositories=[...new Set(data.files.map(item=>item.owner+"/"+item.repo))].sort();
-    document.querySelector("#file-repo").innerHTML='<option value="">All repositories</option>'+repositories.map(repo=>'<option value="'+esc(repo)+'">'+esc(repo)+"</option>").join("");
-    const categories=Object.keys(data.category_counts||{}).sort();
-    document.querySelector("#file-category").innerHTML='<option value="">All file types</option>'+categories.map(category=>'<option value="'+esc(category)+'">'+esc(category)+"</option>").join("");
-    const update=()=>renderFiles(data.files);
-    document.querySelector("#file-search").addEventListener("input",update);
-    document.querySelector("#file-repo").addEventListener("change",update);
-    document.querySelector("#file-category").addEventListener("change",update);update();
-  }catch(error){showError("#files","File catalog",error);}
+function activateDocument(tab,html,d,status){
+ state.activeId=tab.id;state.activeDocument=d;$("#document-content").innerHTML=html;
+ $("#breadcrumbs").innerHTML="<span>Workspace</span><b>/</b><span>"+esc(tab.type==="note"?"Wiki":tab.type==="file"?"Source":tab.type==="repository"?"Repositories":"Workspace")+"</span><b>/</b><span>"+esc(tab.title)+"</span>";
+ setStatus(status||"Ready");renderTabs();renderContext(d);$("#document-content").scrollTop=0;
 }
-async function main(){
-  document.addEventListener("click",event=>{
-    const browse=event.target.closest("[data-owner][data-repo]");
-    if(browse){
-      const select=document.querySelector("#file-repo");
-      select.value=browse.dataset.owner+"/"+browse.dataset.repo;
-      select.dispatchEvent(new Event("change"));
-      document.querySelector("#files-section").scrollIntoView({behavior:"smooth",block:"start"});
-      document.querySelector("#file-search").focus({preventScroll:true});return;
-    }
-    const open=event.target.closest("[data-file-index]");
-    if(open){const item=indexedFiles[Number(open.dataset.fileIndex)];if(item)openFileViewer(item);}
-  });
-  document.querySelector("#viewer-close").addEventListener("click",()=>{
-    document.querySelector("#content-viewer").hidden=true;
-    document.querySelector("#viewer-content").replaceChildren();
-  });
-  await Promise.allSettled([loadRepositories(),loadFiles()]);
+function renderTabs(){
+ $("#tab-strip").innerHTML=state.tabs.map(t=>'<button class="tab '+(t.id===state.activeId?"active":"")+'" role="tab" aria-selected="'+(t.id===state.activeId)+'" type="button" data-activate-tab="'+esc(t.id)+'" title="'+esc(t.title)+'">'+esc(t.title)+'<span class="tab-close" data-close-tab="'+esc(t.id)+'" aria-label="Close tab">×</span></button>').join("");
 }
-main();
+function openNote(n){const t=createTab(noteId(n),noteTitle(n),"note",n.path);activateDocument(t,renderNote(n),{type:"note",note:n},"Wiki note · Hub-managed Markdown");}
+function openFile(f){const t=createTab(fileId(f),f.path.split("/").pop(),"file",f);activateDocument(t,renderFile(f),{type:"file",item:f},"Read-only snapshot · source commit "+String(f.source_commit||"").slice(0,12));loadFileBody(f);}
+function openRepository(r){const t=createTab(repoId(r),r.name,"repository",r);activateDocument(t,renderRepository(r),{type:"repository",repo:r},"Verified-public repository · "+r.owner+"/"+r.name);}
+function renderView(view){
+ const labels={home:"Overview",notes:"Wiki notes",repositories:"Repositories",files:"Indexed files"};
+ const t=createTab("view:"+view,labels[view]||"Overview","view",view);
+ const html=view==="home"?renderHome():view==="repositories"?renderRepositories():view==="files"?renderFiles():renderNotes();
+ activateDocument(t,html,{type:"view",view},"Workspace view · "+(labels[view]||view));
+ document.querySelectorAll(".nav-entry").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
+}
+function activateTab(id){const t=byId(id);if(!t)return;if(t.type==="note"){const n=state.notes.find(x=>x.path===t.ref);if(n)openNote(n);}else if(t.type==="file")openFile(t.ref);else if(t.type==="repository")openRepository(t.ref);else if(t.type==="view")renderView(t.ref);}
+function closeTab(id){const i=state.tabs.findIndex(t=>t.id===id);if(i<0)return;state.tabs.splice(i,1);if(state.activeId===id){const next=state.tabs[Math.max(0,i-1)];if(next)activateTab(next.id);else renderView("home");}else renderTabs();}
+function renderNoteTree(){$("#note-count").textContent=state.notes.length;$("#note-tree").innerHTML=state.notes.map(n=>'<button class="tree-item" type="button" data-open-note="'+esc(n.path)+'"><span class="tree-glyph">▤</span><span class="tree-name">'+esc(noteTitle(n))+'</span></button>').join("");}
+function renderRepoTree(){
+ $("#repo-count").textContent=state.repositories.length;
+ $("#repository-tree").innerHTML=state.repositories.map(r=>{
+  const key=r.owner+"/"+r.name,items=state.files.filter(f=>f.owner===r.owner&&f.repo===r.name);
+  const children=items.slice(0,80).map(f=>'<button class="tree-item" type="button" data-open-file-index="'+state.files.indexOf(f)+'" title="'+esc(f.path)+'"><span class="tree-glyph">·</span><span class="tree-name">'+esc(f.path)+'</span></button>').join("");
+  return '<div class="repo-tree-group"><button class="tree-item repo-tree-toggle" type="button" data-toggle-repo="'+esc(key)+'"><span class="tree-toggle">▸</span><span class="tree-glyph">◫</span><span class="tree-name">'+esc(r.name)+'</span><span class="nav-count">'+items.length+'</span></button><div class="tree-nested" data-repo-children="'+esc(key)+'"><button class="tree-item" type="button" data-open-repo="'+esc(repoId(r))+'"><span class="tree-glyph">↗</span><span class="tree-name">Repository overview</span></button>'+children+(items.length>80?'<span class="tree-loading">First 80 files · use search for more</span>':"")+'</div></div>';
+ }).join("")||'<div class="tree-loading">No public repositories.</div>';
+}
+function buildSearchIndex(){
+ state.searchItems=[];
+ state.notes.forEach(n=>state.searchItems.push({id:noteId(n),title:noteTitle(n),detail:n.path,type:"Wiki note",kind:"note",ref:n}));
+ state.repositories.forEach(r=>state.searchItems.push({id:repoId(r),title:r.owner+"/"+r.name,detail:"Public repository · "+r.files+" files",type:"Repository",kind:"repository",ref:r}));
+ state.files.forEach((f,i)=>state.searchItems.push({id:fileId(f),title:f.path,detail:f.owner+"/"+f.repo+" · "+f.category,type:"File",kind:"file",ref:f,index:i}));
+}
+function search(q){
+ q=q.trim().toLowerCase();if(!q)return [];
+ return state.searchItems.map(x=>{const a=x.title.toLowerCase(),b=x.detail.toLowerCase();const score=a===q?100:a.startsWith(q)?60:a.includes(q)?35:b.includes(q)?10:0;return {x,score};}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.x.title.localeCompare(b.x.title)).slice(0,60).map(x=>x.x);
+}
+function renderSearchResults(q){
+ const results=search(q);state.searchMatches=results;state.searchIndex=0;
+ $("#search-results").innerHTML=results.length?results.map((x,i)=>'<button class="search-result '+(i===0?"selected":"")+'" type="button" data-search-index="'+i+'"><span class="search-result-icon">'+(x.kind==="note"?"▤":x.kind==="repository"?"◫":"▧")+'</span><span class="search-result-text"><strong>'+esc(x.title)+'</strong><span>'+esc(x.detail)+'</span></span><span class="search-result-type">'+esc(x.type)+'</span></button>').join(""):'<div class="search-hint">'+(q.trim()?"No matching notes, repositories or indexed file paths.":"Search notes, repository names and indexed file paths.")+'</div>';
+}
+function openSearch(){ $("#search-overlay").hidden=false;$("#overlay-search").value=$("#global-search").value;renderSearchResults($("#overlay-search").value);$("#overlay-search").focus();}
+function closeSearch(){$("#search-overlay").hidden=true;$("#global-search").value=$("#overlay-search").value;}
+function openSearchResult(i){const x=state.searchMatches[i];if(!x)return;closeSearch();if(x.kind==="note")openNote(x.ref);else if(x.kind==="repository")openRepository(x.ref);else openFile(x.ref);}
+async function init(){
+ try{
+  const [repos,files,rels]=await Promise.all([loadJSON("catalog/repositories.json?v=20261221-10"),loadJSON("catalog/files.json?v=20261221-10"),loadJSON("catalog/relationships.json?v=20261221-10").catch(()=>({relationships:[]}))]);
+  if(!Array.isArray(repos.repositories)||!Array.isArray(files.files))throw new Error("Unexpected catalog schema");
+  if(files.status!=="public-content-snapshot"||Number(files.content_files||0)<1)throw new Error("Public catalog has no validated content snapshots");
+  state.repositories=repos.repositories;state.files=files.files;state.relationships=Array.isArray(rels.relationships)?rels.relationships:[];
+  const loaded=await Promise.all(NOTE_PATHS.map(async path=>{try{return {path,content:await loadText(path+"?v=20261221-10")};}catch(e){console.error("[EKH note]",path,e);return null;}}));
+  state.notes=loaded.filter(Boolean);renderNoteTree();renderRepoTree();buildSearchIndex();$("#file-count").textContent=state.files.length.toLocaleString();openNote(findNote("wiki/Start-here")||state.notes[0]);setStatus("Ready · "+repos.inventory_date+" catalog · "+files.content_files+" public snapshots");
+ }catch(e){console.error("[EKH startup]",e);$("#document-content").innerHTML='<div class="fatal-state">Workspace initialization failed: '+esc(e.message)+'</div>';setStatus("Startup error · "+e.message);}
+}
+document.addEventListener("click",event=>{
+ const t=event.target;
+ const n=t.closest("[data-open-note]");if(n){const x=state.notes.find(v=>v.path===n.dataset.openNote);if(x)openNote(x);return;}
+ const r=t.closest("[data-open-repo]");if(r){const key=r.dataset.openRepo.replace(/^repo:/,""),x=state.repositories.find(v=>v.owner+"/"+v.name===key);if(x)openRepository(x);return;}
+ const f=t.closest("[data-open-file-index]");if(f){const x=state.files[Number(f.dataset.openFileIndex)];if(x)openFile(x);return;}
+ const w=t.closest("[data-target]");if(w){openTarget(w.dataset.target);return;}
+ const v=t.closest("[data-view]");if(v){renderView(v.dataset.view);return;}
+ const g=t.closest("[data-toggle-repo]");if(g){const key=g.dataset.toggleRepo,child=[...document.querySelectorAll("[data-repo-children]")].find(x=>x.dataset.repoChildren===key);if(child){const open=child.classList.toggle("expanded");g.querySelector(".tree-toggle").textContent=open?"▾":"▸";}return;}
+ const o=t.closest("[data-scroll-heading]");if(o){const h=document.getElementById(o.dataset.scrollHeading);if(h)h.scrollIntoView({behavior:"smooth",block:"start"});return;}
+ const s=t.closest("[data-search-index]");if(s){openSearchResult(Number(s.dataset.searchIndex));return;}
+ const c=t.closest("[data-close-tab]");if(c){event.stopPropagation();closeTab(c.dataset.closeTab);return;}
+ const tab=t.closest("[data-activate-tab]");if(tab){activateTab(tab.dataset.activateTab);return;}
+});
+$("#global-search").addEventListener("focus",openSearch);
+$("#global-search").addEventListener("keydown",e=>{if(e.key==="Enter"){openSearch();openSearchResult(0);}});
+$("#overlay-search").addEventListener("input",e=>renderSearchResults(e.target.value));
+$("#overlay-search").addEventListener("keydown",e=>{
+ if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();state.searchIndex=Math.max(0,Math.min(state.searchMatches.length-1,state.searchIndex+(e.key==="ArrowDown"?1:-1)));document.querySelectorAll(".search-result").forEach((n,i)=>n.classList.toggle("selected",i===state.searchIndex));const x=$(".search-result.selected");if(x)x.scrollIntoView({block:"nearest"});}
+ else if(e.key==="Enter")openSearchResult(state.searchIndex);else if(e.key==="Escape")closeSearch();
+});
+$("#search-overlay").addEventListener("click",e=>{if(e.target===$("#search-overlay"))closeSearch();});
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();openSearch();}if(e.key==="Escape"&&!$("#search-overlay").hidden)closeSearch();});
+$("#reading-mode").addEventListener("click",()=>{state.readingMode=!state.readingMode;document.body.classList.toggle("reading-mode",state.readingMode);$("#reading-mode").classList.toggle("active",state.readingMode);});
+$("#copy-link").addEventListener("click",async()=>{const t=byId(state.activeId),url=t&&t.type==="note"?location.origin+BASE+"#"+encodeURIComponent(t.ref):location.href;try{await navigator.clipboard.writeText(url);setStatus("Document link copied.");}catch(_){setStatus("Clipboard access unavailable in this browser context.");}});
+$("#collapse-left").addEventListener("click",()=>document.body.classList.toggle("sidebar-collapsed-left"));
+$("#collapse-right").addEventListener("click",()=>document.body.classList.toggle("sidebar-collapsed-right"));
+$("#notes-refresh").addEventListener("click",()=>setStatus("Wiki notes are loaded from the deployed version. Reload the page to fetch updates."));
+init();
