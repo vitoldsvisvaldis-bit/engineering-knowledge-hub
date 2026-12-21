@@ -24,7 +24,7 @@ def main():
     assert "event.preventDefault();openFile(x)" in app, "Internal viewer must intercept native file links"
     assert "rawFileUrl(f)" in app, "Every indexed file must have an upstream raw-content fallback"
     assert '<a class="repo-row"' in app and '<a class="tree-item"' in app
-    assert 'href="'+ " in app and 'target=\"_blank\"' in app
+    assert ' href="' in app and 'target="_blank"' in app
     assert 'document.documentElement.dataset.ekhAppLoaded = "true";' in app
     assert f'href="{BASE_PATH}assets/css/site.css' in index
     assert f'src="{BASE_PATH}assets/js/app.js' in index
