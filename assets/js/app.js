@@ -27,7 +27,9 @@ function renderMarkdown(source){
  let para=[],list=[],ordered=false,code=[],inCode=false,lang="";
  function fp(){if(para.length){out.push("<p>"+para.map(inlineMarkdown).join("<br>")+"</p>");para=[];}}
  function fl(){if(list.length){const tag=ordered?"ol":"ul";out.push("<"+tag+">"+list.map(x=>"<li>"+inlineMarkdown(x)+"</li>").join("")+"</"+tag+">");list=[];}}
- for(const line of lines){
+ for(let i=0;i<lines.length;i++){ const line=lines[i];
+  if(line.includes("|")&&i+1<lines.length&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1])){fp();fl();const rows=[line,...[]];let j=i+2;while(j<lines.length&&lines[j].includes("|")){rows.push(lines[j]);j++;}const cells=row=>row.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(x=>x.trim());const head=cells(rows[0]);const body=rows.slice(2).map(cells);out.push("<table><thead><tr>"+head.map(x=>"<th>"+inlineMarkdown(x)+"</th>").join("")+"</tr></thead><tbody>"+body.map(r=>"<tr>"+head.map((_,k)=>"<td>"+inlineMarkdown(r[k]||"")+"</td>").join("")+"</tr>").join("")+"</tbody></table>");i=j-1;continue;}
+
   const fence=line.match(/^\s*\x60{3}([\w+-]*)\s*$/);
   if(fence&&!inCode){fp();fl();inCode=true;lang=fence[1];code=[];continue;}
   if(/^\s*\x60{3}\s*$/.test(line)&&inCode){out.push('<pre><code class="language-'+esc(lang)+'">'+esc(code.join("\n"))+"</code></pre>");inCode=false;continue;}
@@ -116,7 +118,7 @@ function activateDocument(tab,html,d,status){
 function renderTabs(){
  $("#tab-strip").innerHTML=state.tabs.map(t=>'<button class="tab '+(t.id===state.activeId?"active":"")+'" role="tab" aria-selected="'+(t.id===state.activeId)+'" type="button" data-activate-tab="'+esc(t.id)+'" title="'+esc(t.title)+'">'+esc(t.title)+'<span class="tab-close" data-close-tab="'+esc(t.id)+'" aria-label="Close tab">×</span></button>').join("");
 }
-function openNote(n){const t=createTab(noteId(n),noteTitle(n),"note",n.path);activateDocument(t,renderNote(n),{type:"note",note:n},"Wiki note · Hub-managed Markdown");}
+function openNote(n){const t=createTab(noteId(n),noteTitle(n),"note",n.path);activateDocument(t,renderNote(n),{type:"note",note:n},"Wiki note · Hub-managed Markdown");try{history.replaceState(null,"",BASE+"#"+encodeURIComponent(n.path));}catch(_){}document.querySelector(".workspace").classList.remove("mobile-nav-open","mobile-overview-open");}
 function openFile(f){const t=createTab(fileId(f),f.path.split("/").pop(),"file",f);activateDocument(t,renderFile(f),{type:"file",item:f},"Read-only snapshot · source commit "+String(f.source_commit||"").slice(0,12));loadFileBody(f);}
 function openRepository(r){const t=createTab(repoId(r),r.name,"repository",r);activateDocument(t,renderRepository(r),{type:"repository",repo:r},"Verified-public repository · "+r.owner+"/"+r.name);}
 function renderView(view){
@@ -139,13 +141,13 @@ function renderRepoTree(){
 }
 function buildSearchIndex(){
  state.searchItems=[];
- state.notes.forEach(n=>state.searchItems.push({id:noteId(n),title:noteTitle(n),detail:n.path,type:"Wiki note",kind:"note",ref:n}));
+ state.notes.forEach(n=>state.searchItems.push({id:noteId(n),title:noteTitle(n),detail:n.path,body:stripFrontMatter(n.content).toLowerCase(),type:"Wiki note",kind:"note",ref:n}));
  state.repositories.forEach(r=>state.searchItems.push({id:repoId(r),title:r.owner+"/"+r.name,detail:"Public repository · "+r.files+" files",type:"Repository",kind:"repository",ref:r}));
  state.files.forEach((f,i)=>state.searchItems.push({id:fileId(f),title:f.path,detail:f.owner+"/"+f.repo+" · "+f.category,type:"File",kind:"file",ref:f,index:i}));
 }
 function search(q){
  q=q.trim().toLowerCase();if(!q)return [];
- return state.searchItems.map(x=>{const a=x.title.toLowerCase(),b=x.detail.toLowerCase();const score=a===q?100:a.startsWith(q)?60:a.includes(q)?35:b.includes(q)?10:0;return {x,score};}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.x.title.localeCompare(b.x.title)).slice(0,60).map(x=>x.x);
+ return state.searchItems.map(x=>{const a=x.title.toLowerCase(),b=x.detail.toLowerCase(),body=x.body||"";const score=a===q?100:a.startsWith(q)?60:a.includes(q)?35:b.includes(q)?10:body.includes(q)?15:0;return {x,score};}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.x.title.localeCompare(b.x.title)).slice(0,60).map(x=>x.x);
 }
 function renderSearchResults(q){
  const results=search(q);state.searchMatches=results;state.searchIndex=0;
@@ -161,7 +163,7 @@ async function init(){
   if(files.status!=="public-content-snapshot"||Number(files.content_files||0)<1)throw new Error("Public catalog has no validated content snapshots");
   state.repositories=repos.repositories;state.files=files.files;state.relationships=Array.isArray(rels.relationships)?rels.relationships:[];
   const loaded=await Promise.all(NOTE_PATHS.map(async path=>{try{return {path,content:await loadText(path+"?v=20261221-10")};}catch(e){console.error("[EKH note]",path,e);return null;}}));
-  state.notes=loaded.filter(Boolean);renderNoteTree();renderRepoTree();buildSearchIndex();$("#file-count").textContent=state.files.length.toLocaleString();openNote(findNote("wiki/Start-here")||state.notes[0]);setStatus("Ready · "+repos.inventory_date+" catalog · "+files.content_files+" public snapshots");
+  state.notes=loaded.filter(Boolean);renderNoteTree();renderRepoTree();buildSearchIndex();$("#file-count").textContent=state.files.length.toLocaleString();let initial=findNote("wiki/Start-here")||state.notes[0];try{const hash=decodeURIComponent(location.hash.slice(1));if(hash){const requested=findNote(hash);if(requested)initial=requested;}}catch(_){}if(initial)openNote(initial);else renderView("home");setStatus("Ready · "+repos.inventory_date+" catalog · "+files.content_files+" public snapshots");
  }catch(e){console.error("[EKH startup]",e);$("#document-content").innerHTML='<div class="fatal-state">Workspace initialization failed: '+esc(e.message)+'</div>';setStatus("Startup error · "+e.message);}
 }
 document.addEventListener("click",event=>{
@@ -190,5 +192,7 @@ $("#reading-mode").addEventListener("click",()=>{state.readingMode=!state.readin
 $("#copy-link").addEventListener("click",async()=>{const t=byId(state.activeId),url=t&&t.type==="note"?location.origin+BASE+"#"+encodeURIComponent(t.ref):location.href;try{await navigator.clipboard.writeText(url);setStatus("Document link copied.");}catch(_){setStatus("Clipboard access unavailable in this browser context.");}});
 $("#collapse-left").addEventListener("click",()=>document.body.classList.toggle("sidebar-collapsed-left"));
 $("#collapse-right").addEventListener("click",()=>document.body.classList.toggle("sidebar-collapsed-right"));
+$("#mobile-nav-toggle").addEventListener("click",()=>{$(".workspace").classList.toggle("mobile-nav-open");$(".workspace").classList.remove("mobile-overview-open");});
+$("#mobile-overview-toggle").addEventListener("click",()=>{$(".workspace").classList.toggle("mobile-overview-open");$(".workspace").classList.remove("mobile-nav-open");});
 $("#notes-refresh").addEventListener("click",()=>setStatus("Wiki notes are loaded from the deployed version. Reload the page to fetch updates."));
 init();
