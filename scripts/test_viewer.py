@@ -34,7 +34,8 @@ def main():
             continue
         rel = item.get("content_url") or ""
         parsed = urlsplit(rel)
-        parts = PurePosixPath(rel).parts
+        decoded = unquote(rel)
+        parts = PurePosixPath(decoded).parts
         assert not parsed.scheme and not parsed.netloc and not parsed.query and not parsed.fragment, rel
         assert rel.startswith("content/") and ".." not in parts, rel
         target = (ROOT / Path(*parts)).resolve()
