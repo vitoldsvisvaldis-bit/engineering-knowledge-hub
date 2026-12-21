@@ -109,6 +109,15 @@
       "visibility": "public",
       "verified_visibility": true,
       "default_branch": "main"
+    },
+    {
+      "owner": "vitoldsvisvaldis-bit",
+      "repo": "formulas",
+      "role": "engineering-formulas-and-cea-research-archive",
+      "mode": "content-snapshot",
+      "visibility": "public",
+      "verified_visibility": true,
+      "default_branch": "main"
     }
   ]
 }
