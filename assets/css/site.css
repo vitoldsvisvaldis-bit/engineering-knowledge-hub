@@ -268,6 +268,9 @@ body.sidebar-collapsed-right .right-sidebar .sidebar-heading{justify-content:cen
 body.sidebar-collapsed-right .right-sidebar .sidebar-heading>span{display:none}
 body.sidebar-collapsed-right #collapse-right{transform:rotate(180deg)}
 @media(max-width:620px){
- body.sidebar-collapsed-left,body.sidebar-collapsed-right{--sidebar:0px;--rightbar:0px}
- body.sidebar-collapsed-left .left-sidebar,body.sidebar-collapsed-right .right-sidebar{display:none!important}
+ body.sidebar-collapsed-left{--sidebar:52px}
+ body.sidebar-collapsed-right{--rightbar:52px}
+ body.sidebar-collapsed-left .left-sidebar,body.sidebar-collapsed-right .right-sidebar{display:flex!important;min-width:0}
+ body.sidebar-collapsed-left .left-sidebar{width:52px}
+ body.sidebar-collapsed-right .right-sidebar{width:52px}
 }
