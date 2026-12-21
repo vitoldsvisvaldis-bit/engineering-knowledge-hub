@@ -24,6 +24,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Rebuild public path catalog
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/build_catalog.py
       - name: Validate catalogs
         run: python scripts/validate_catalog.py
