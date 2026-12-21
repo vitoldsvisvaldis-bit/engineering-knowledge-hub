@@ -56,11 +56,11 @@ function rawFileUrl(f){
 function renderFile(f){
  const ext=String(f.extension||"").toLowerCase(),url=f.content_url?new URL(f.content_url,document.baseURI).toString():"";
  const isHtml=ext==="html"||ext==="htm";
- let body=isHtml?'<div class="html-preview-tools"><div class="html-mode-switch" role="group" aria-label="HTML view"><button class="html-mode active" type="button" data-html-mode="preview">Preview</button><button class="html-mode" type="button" data-html-mode="source">Source</button></div><button class="html-open-new" type="button" data-html-open-new disabled>Open in new tab ↗</button><span class="html-preview-state" id="html-preview-state">Loading page…</span></div><iframe id="html-preview-frame" class="viewer-frame html-preview-frame" sandbox="allow-scripts allow-forms allow-popups" title="Rendered page: '+esc(f.path)+'"></iframe><pre id="html-source-panel" class="html-source-panel" hidden><code id="html-source-code">Loading HTML source…</code></pre>':!f.content_available||!url?'<div class="empty-state">This file is indexed but no public in-page snapshot is available.</div>':["png","jpg","jpeg","gif","webp","avif"].includes(ext)?'<img src="'+esc(url)+'" alt="'+esc(f.path)+'">':ext==="pdf"?'<iframe class="viewer-frame" src="'+esc(url)+'" title="'+esc(f.path)+'"></iframe>':'<pre id="source-file-content"><code>Loading source content…</code></pre>';
+ let body=isHtml?'<div class="html-preview-tools"><div class="html-mode-switch" role="group" aria-label="HTML view"><button class="html-mode active" type="button" data-html-mode="preview">Preview</button><button class="html-mode" type="button" data-html-mode="source">Source</button></div><span class="html-preview-state" id="html-preview-state">Loading page…</span></div><iframe id="html-preview-frame" class="viewer-frame html-preview-frame" sandbox="allow-scripts allow-forms allow-popups" title="Rendered page: '+esc(f.path)+'"></iframe><pre id="html-source-panel" class="html-source-panel" hidden><code id="html-source-code">Loading HTML source…</code></pre>':!f.content_available||!url?'<div class="empty-state">This file is indexed but no public in-page snapshot is available.</div>':["png","jpg","jpeg","gif","webp","avif"].includes(ext)?'<img src="'+esc(url)+'" alt="'+esc(f.path)+'">':ext==="pdf"?'<iframe class="viewer-frame" src="'+esc(url)+'" title="'+esc(f.path)+'"></iframe>':'<pre id="source-file-content"><code>Loading source content…</code></pre>';
  return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">'+esc(f.category)+'</span><span>·</span><span>Commit-pinned source artifact</span></div><h1>'+esc(f.path.split("/").pop())+'</h1><p class="doc-description">'+esc(f.path)+'</p><div class="doc-meta"><span class="meta-chip">'+esc(f.owner+"/"+f.repo)+'</span><span class="meta-chip">'+esc(ext||"no extension")+'</span><span class="meta-chip">'+esc(bytes(f.size_bytes))+'</span></div>'+body+'<div class="doc-footer">Read-only snapshot · upstream Git repository remains authoritative.</div></article>';
 }
 async function loadHtmlPreview(f){
- const frame=$("#html-preview-frame"),code=$("#html-source-code"),stateNode=$("#html-preview-state"),openButton=$("[data-html-open-new]");
+ const frame=$("#html-preview-frame"),code=$("#html-source-code"),stateNode=$("#html-preview-state");
  if(!frame||!code)return;
  try{
   const base=rawFileUrl(f),r=await fetch(base,{cache:"force-cache"});
@@ -69,10 +69,9 @@ async function loadHtmlPreview(f){
   if(source.length>2_000_000)throw new Error("HTML exceeds 2 MB preview limit");
   code.textContent=source;
   const baseTag='<base href="'+base.replace(/"/g,"%22").replace(/[^\x20-\x7E]/g,c=>encodeURIComponent(c))+'">';
-  if(/<head(?:\\s[^>]*)?>/i.test(source))source=source.replace(/<head(?:\\s[^>]*)?>/i,m=>m+baseTag);
+  if(/<head(?:\s[^>]*)?>/i.test(source))source=source.replace(/<head(?:\s[^>]*)?>/i,m=>m+baseTag);
   else source=baseTag+source;
   frame.srcdoc=source;
-  if(openButton){openButton.disabled=false;openButton.dataset.htmlSource=source;}
   if(stateNode)stateNode.textContent="Preview ready · isolated";
  }catch(e){if(stateNode)stateNode.textContent="Preview unavailable: "+e.message;code.textContent="Unable to load HTML source: "+e.message;}
 }
@@ -204,7 +203,6 @@ document.addEventListener("click",event=>{
  const o=t.closest("[data-scroll-heading]");if(o){const h=document.getElementById(o.dataset.scrollHeading);if(h)h.scrollIntoView({behavior:"smooth",block:"start"});return;}
  const s=t.closest("[data-search-index]");if(s){openSearchResult(Number(s.dataset.searchIndex));return;}
  const htmlMode=t.closest("[data-html-mode]");if(htmlMode){const preview=htmlMode.dataset.htmlMode==="preview";const frame=$("#html-preview-frame"),panel=$("#html-source-panel");if(frame&&panel){frame.hidden=!preview;panel.hidden=preview;document.querySelectorAll("[data-html-mode]").forEach(b=>b.classList.toggle("active",b===htmlMode));}return;}
- const openHtml=t.closest("[data-html-open-new]");if(openHtml){const source=openHtml.dataset.htmlSource;if(source){const blob=new Blob([source],{type:"text/html"}),url=URL.createObjectURL(blob),win=window.open(url,"_blank","noopener");if(!win)setStatus("Pop-up blocked · allow pop-ups to open preview in a new tab.");else setTimeout(()=>URL.revokeObjectURL(url),60000);}return;}
  const c=t.closest("[data-close-tab]");if(c){event.stopPropagation();closeTab(c.dataset.closeTab);return;}
  const tab=t.closest("[data-activate-tab]");if(tab){activateTab(tab.dataset.activateTab);return;}
 });
