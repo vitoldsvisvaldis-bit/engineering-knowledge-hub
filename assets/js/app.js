@@ -119,7 +119,7 @@ async function openFileViewer(item) {
 }
 async function loadRepositories(){
   try{
-    const data=await loadJSON("/engineering-knowledge-hub/catalog/repositories.json?v=20261221-2");
+    const data=await loadJSON("/engineering-knowledge-hub/catalog/repositories.json?v=20261221-3");
     if(!Array.isArray(data.repositories)||!data.totals)throw new Error("Unexpected repositories catalog schema");
     document.querySelector("#repo-total").textContent=Number(data.totals.repositories).toLocaleString();
     document.querySelector("#tree-total").textContent=Number(data.totals.trees).toLocaleString();
@@ -134,7 +134,7 @@ async function loadRepositories(){
 }
 async function loadFiles(){
   try{
-    const data=await loadJSON("/engineering-knowledge-hub/catalog/files.json?v=20261221-2");
+    const data=await loadJSON("/engineering-knowledge-hub/catalog/files.json?v=20261221-3");
     if(!Array.isArray(data.files)||typeof data.total_files!=="number")throw new Error("Unexpected file catalog schema");
     indexedFiles=data.files;
     document.querySelector("#file-total").textContent=Number(data.total_files).toLocaleString();
