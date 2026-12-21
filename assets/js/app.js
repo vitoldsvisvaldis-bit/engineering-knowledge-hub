@@ -4,6 +4,7 @@ const BASE="/engineering-knowledge-hub/";
 const NOTE_PATHS=["wiki/Start-here.md","wiki/Architecture.md","wiki/Research-workflow.md","wiki/Private-vault.md"];
 const state={notes:[],repositories:[],files:[],relationships:[],tabs:[],activeId:null,activeDocument:null,searchItems:[],searchIndex:0,searchMatches:[],readingMode:false};
 const $=s=>document.querySelector(s);
+function closeMobilePanels(){const w=$(".workspace");if(w)w.classList.remove("mobile-nav-open","mobile-overview-open");}
 const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const noteId=n=>"note:"+n.path, repoId=r=>"repo:"+r.owner+"/"+r.name, fileId=f=>"file:"+f.owner+"/"+f.repo+"/"+f.path;
 const byId=id=>state.tabs.find(t=>t.id===id);
@@ -147,7 +148,7 @@ function activateDocument(tab,html,d,status){
  if(tab.type==="file"){const f=tab.ref;$("#breadcrumbs").innerHTML="<span>Source</span><b>/</b><span>"+esc(f.owner+"/"+f.repo)+"</span><b>/</b><span>"+esc(f.path)+"</span>";}
  else if(tab.type==="repository"){const r=tab.ref;$("#breadcrumbs").innerHTML="<span>Repositories</span><b>/</b><span>"+esc(r.owner)+"</span><b>/</b><span>"+esc(r.name)+"</span>";}
  else $("#breadcrumbs").innerHTML="<span>Workspace</span><b>/</b><span>"+esc(tab.type==="note"?"Wiki":tab.type==="view"?"Workspace":"Source")+"</span><b>/</b><span>"+esc(tab.title)+"</span>";
- setStatus(status||"Ready");renderTabs();renderContext(d);renderMermaid($("#document-content"));$("#document-content").scrollTop=0;
+ setStatus(status||"Ready");renderTabs();renderContext(d);renderMermaid($("#document-content"));$("#document-content").scrollTop=Number(tab.scrollTop||0);
 }
 function renderTabs(){
  const label=t=>{if(t.type==="file")return {icon:"▧",sub:t.ref.repo+" · "+t.ref.owner,full:t.ref.path};if(t.type==="repository")return {icon:"◫",sub:t.ref.owner,full:t.ref.owner+"/"+t.ref.name};if(t.type==="note")return {icon:"▤",sub:"WIKI",full:t.ref};return {icon:"⌂",sub:"WORKSPACE",full:t.title};};
@@ -167,7 +168,7 @@ function renderView(view){
  activateDocument(t,html,{type:"view",view},"Workspace view · "+(labels[view]||view));
  document.querySelectorAll(".nav-entry").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
 }
-function activateTab(id){const t=byId(id);if(!t)return;if(t.type==="note"){const n=state.notes.find(x=>x.path===t.ref);if(n)openNote(n);}else if(t.type==="file")openFile(t.ref);else if(t.type==="repository")openRepository(t.ref);else if(t.type==="view")renderView(t.ref);}
+function activateTab(id){const current=byId(state.activeId);if(current&&current.id!==id){current.scrollTop=$("#document-content").scrollTop;}const t=byId(id);if(!t)return;if(t.type==="note"){const n=state.notes.find(x=>x.path===t.ref);if(n)openNote(n);}else if(t.type==="file")openFile(t.ref);else if(t.type==="repository")openRepository(t.ref);else if(t.type==="view")renderView(t.ref);}
 function closeTab(id){const i=state.tabs.findIndex(t=>t.id===id);if(i<0)return;state.tabs.splice(i,1);if(state.activeId===id){const next=state.tabs[Math.max(0,i-1)];if(next)activateTab(next.id);else renderView("home");}else renderTabs();}
 function renderNoteTree(){$("#note-count").textContent=state.notes.length;$("#note-tree").innerHTML=state.notes.map(n=>'<button class="tree-item" type="button" data-open-note="'+esc(n.path)+'"><span class="tree-glyph">▤</span><span class="tree-name">'+esc(noteTitle(n))+'</span></button>').join("");}
 function renderRepoTree(){
@@ -239,7 +240,6 @@ $("#notes-refresh").addEventListener("click",()=>setStatus("Wiki notes are loade
  // Touch navigation: swipe across the document to move between open tabs.
  const workspace=$(".workspace");
  const notebook=$(".notebook");
- function closeMobilePanels(){workspace.classList.remove("mobile-nav-open","mobile-overview-open");}
  notebook.addEventListener("click",()=>{
   if(workspace.classList.contains("mobile-nav-open")||workspace.classList.contains("mobile-overview-open"))closeMobilePanels();
  },true);
@@ -248,20 +248,20 @@ $("#notes-refresh").addEventListener("click",()=>setStatus("Wiki notes are loade
  const docPane=$("#document-content");
  docPane.addEventListener("pointerdown",e=>{
   if(e.pointerType!=="touch"||!window.matchMedia("(max-width: 620px)").matches)return;
-  if(e.target.closest("a,button,input,textarea,select,pre,code,table,iframe,svg,[contenteditable='true']"))return;
-  swipeStart={x:e.clientX,y:e.clientY};
+  if(e.target.closest("a,button,input,textarea,select,pre,code,table,iframe,svg,[contenteditable='true'],.mermaid-container"))return;
+  swipeStart={x:e.clientX,y:e.clientY,id:e.pointerId};
  },{passive:true});
- docPane.addEventListener("pointerup",e=>{
-  if(!swipeStart)return;
+ document.addEventListener("pointerup",e=>{
+  if(!swipeStart||e.pointerId!==swipeStart.id)return;
   const dx=e.clientX-swipeStart.x,dy=e.clientY-swipeStart.y;swipeStart=null;
-  if(Math.abs(dx)<64||Math.abs(dx)<Math.abs(dy)*1.35)return;
+  if(Math.abs(dx)<72||Math.abs(dx)<Math.abs(dy)*1.5)return;
   const current=state.tabs.findIndex(t=>t.id===state.activeId),next=current+(dx<0?1:-1);
   if(current<0||next<0||next>=state.tabs.length)return;
   lastSwipeAt=Date.now();activateTab(state.tabs[next].id);
  },{passive:true});
- docPane.addEventListener("pointercancel",()=>{swipeStart=null;},{passive:true});
+ document.addEventListener("pointercancel",()=>{swipeStart=null;},{passive:true});
  docPane.addEventListener("click",e=>{
-  if(Date.now()-lastSwipeAt<450){e.preventDefault();e.stopPropagation();lastSwipeAt=0;}
+  if(Date.now()-lastSwipeAt<350){e.preventDefault();e.stopPropagation();lastSwipeAt=0;}
  },true);
  const tabStrip=$("#tab-strip");
  const tabObserver=new MutationObserver(()=>{
