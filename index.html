@@ -6,7 +6,7 @@
 <meta name="description" content="A source-linked engineering wiki and digital notebook for research, architecture and validation evidence.">
 <meta name="theme-color" content="#111318">
 <title>Engineering Knowledge Hub</title>
-<link rel="stylesheet" href="/engineering-knowledge-hub/assets/css/site.css?v=20261221-16">
+<link rel="stylesheet" href="/engineering-knowledge-hub/assets/css/site.css?v=20261221-18">
 </head>
 <body>
 <div class="app-shell">
@@ -14,7 +14,7 @@
     <button id="mobile-nav-toggle" class="mobile-panel-toggle" type="button" aria-label="Open explorer" title="Open explorer">☰</button>
     <a class="brand" href="#home" aria-label="Engineering Knowledge Hub home">
       <span class="brand-mark">E</span>
-      <span class="brand-copy"><strong>Engineering Knowledge Hub</strong><small>Research workspace</small></span>
+      <span class="brand-copy"><strong>EKH</strong></span>
     </a>
     <div class="top-search">
       <span class="search-icon" aria-hidden="true">⌕</span>
@@ -23,30 +23,21 @@
     </div>
     <div class="top-actions">
       <button id="mobile-overview-toggle" class="mobile-panel-toggle" type="button" aria-label="Open overview" title="Open overview">▤</button>
-      <span class="connection-state"><i></i> Public workspace</span>
       <a class="icon-link" href="https://github.com/vitoldsvisvaldis-bit/engineering-knowledge-hub" target="_blank" rel="noopener noreferrer" aria-label="Hub source repository" title="Hub source repository">↗</a>
     </div>
   </header>
 
   <div class="workspace">
     <aside class="sidebar left-sidebar" aria-label="Knowledge explorer">
-      <div class="sidebar-heading"><span>WORKSPACE</span><button id="collapse-left" class="quiet-icon" type="button" aria-label="Collapse explorer" title="Collapse explorer">‹</button></div>
-      <button class="nav-entry active" data-view="home" type="button"><span class="nav-symbol">⌂</span> Overview</button>
-      <button class="nav-entry" data-view="notes" type="button"><span class="nav-symbol">▤</span> Wiki notes <span id="note-count" class="nav-count">4</span></button>
-      <button class="nav-entry" data-view="repositories" type="button"><span class="nav-symbol">◫</span> Repositories</button>
-      <button class="nav-entry" data-view="files" type="button"><span class="nav-symbol">▧</span> Indexed files <span id="file-count" class="nav-count">—</span></button>
-      <button class="nav-entry" data-view="private" type="button"><span class="nav-symbol">▣</span> Private vault <span class="nav-count">LOCKED</span></button>
+      <div class="sidebar-heading"><span>EXPLORE</span><button id="collapse-left" class="quiet-icon" type="button" aria-label="Collapse explorer" title="Collapse explorer">‹</button></div>
+      <button class="nav-entry" data-view="files" type="button"><span class="nav-symbol">▧</span> Files <span id="file-count" class="nav-count">—</span></button>
       <div class="tree-section">
         <div class="tree-heading"><span>NOTES</span><button class="quiet-icon" id="notes-refresh" type="button" title="Refresh notes">↻</button></div>
         <div id="note-tree" class="tree-list"><div class="tree-loading">Loading notes…</div></div>
       </div>
       <div class="tree-section repo-tree-section">
-        <div class="tree-heading"><span>PUBLIC REPOSITORIES</span><span id="repo-count" class="nav-count">—</span></div>
+        <div class="tree-heading"><span>REPOSITORIES</span><span id="repo-count" class="nav-count">—</span></div>
         <div id="repository-tree" class="tree-list"><div class="tree-loading">Loading repositories…</div></div>
-      </div>
-      <div class="sidebar-bottom">
-        <div class="scope-label"><span class="scope-dot"></span> PUBLIC INDEX ONLY</div>
-        <p>Private sources are excluded from this deployment.</p>
       </div>
     </aside>
 
@@ -55,7 +46,7 @@
         <button class="tab active" type="button" data-tab="home">Overview <span class="tab-close" aria-hidden="true">×</span></button>
       </div>
       <div class="document-toolbar">
-        <div class="breadcrumbs" id="breadcrumbs"><span>Workspace</span><b>/</b><span>Overview</span></div>
+        <div class="breadcrumbs" id="breadcrumbs"><span>Overview</span></div>
         <div class="document-actions">
           <button id="reading-mode" class="tool-button" type="button" title="Toggle reading mode">◧ <span>Reading mode</span></button>
           <button id="copy-link" class="tool-button" type="button" title="Copy current document link">⌁ <span>Copy link</span></button>
@@ -70,7 +61,7 @@
     <aside class="sidebar right-sidebar" aria-label="Document overview">
       <div class="sidebar-heading"><span>OVERVIEW</span><button id="collapse-right" class="quiet-icon" type="button" aria-label="Collapse overview" title="Collapse overview">›</button></div>
       <section class="overview-block">
-        <div class="overview-label">DOCUMENT OUTLINE</div>
+        <div class="overview-label">OUTLINE</div>
         <nav id="document-outline" class="outline-list"><span class="muted-small">No document selected</span></nav>
       </section>
       <section class="overview-block">
@@ -78,11 +69,11 @@
         <div id="backlinks" class="related-list"><span class="muted-small">No incoming links</span></div>
       </section>
       <section class="overview-block">
-        <div class="overview-label">SOURCE & PROVENANCE</div>
+        <div class="overview-label">SOURCE</div>
         <div id="source-overview" class="source-overview"><span class="muted-small">Select a note or source artifact</span></div>
       </section>
       <section class="overview-block graph-block">
-        <div class="overview-label">KNOWLEDGE MAP</div>
+        <div class="overview-label">LINKS</div>
         <div id="knowledge-map" class="knowledge-map"><div class="graph-empty">Relationship data will appear here when explicitly defined.</div></div>
       </section>
     </aside>
@@ -107,6 +98,6 @@ window.setTimeout(() => {
   }
 }, 7000);
 </script>
-<script src="/engineering-knowledge-hub/assets/js/app.js?v=20261221-17" defer></script>
+<script src="/engineering-knowledge-hub/assets/js/app.js?v=20261221-18" defer></script>
 </body>
 </html>
