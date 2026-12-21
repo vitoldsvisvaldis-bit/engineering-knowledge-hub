@@ -26,6 +26,8 @@ def main():
     indexed={(x["owner"],x["repo"]):x for x in files.get("sources",[])}
     assert set(indexed)==sources
     seen=set(); content_count=0
+    allowed_extensions={str(x).lower().lstrip(".") for x in registry["policy"].get("content_allowlisted_extensions",[])}
+    assert allowed_extensions, "Publication policy has no content extension allowlist"
     for item in records:
         key=(item.get("owner"),item.get("repo"))
         assert key in sources and item.get("path") and item.get("source_url")
@@ -34,6 +36,9 @@ def main():
         assert item["source_commit"]==indexed[key]["commit_sha"]
         assert item["source_url"].startswith("https://github.com/")
         unique=(key[0],key[1],item["path"]); assert unique not in seen; seen.add(unique)
+        ext=str(item.get("extension") or "").lower()
+        if ext in allowed_extensions and item.get("size_bytes",0) <= registry["policy"]["content_max_file_bytes"]:
+            assert item.get("content_available") is True, f"Allowlisted file has no content snapshot: {item['owner']}/{item['repo']}/{item['path']}"
         if item.get("content_available"):
             rel=item.get("content_url","").lstrip("/")
             assert rel.startswith("content/") and ".." not in Path(rel).parts
@@ -42,6 +47,8 @@ def main():
             assert target.stat().st_size<=registry["policy"]["content_max_file_bytes"]
             content_count+=1
         else: assert item.get("content_url") is None
+    assert content_count > 0, "No content snapshots found; metadata-only deployment is forbidden"
+    assert files.get("status")=="public-content-snapshot", "Unexpected metadata-only catalog status"
     assert content_count==files.get("content_files")
     for source in files.get("sources",[]):
         key=(source["owner"],source["repo"])
