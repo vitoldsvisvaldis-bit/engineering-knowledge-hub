@@ -7,7 +7,7 @@
     "source_files_are_not_republished": false,
     "private_sources": "excluded-from-public-registry",
     "secrets_and_credentials": "deny",
-    "allowlisted_paths_required_for_file_content": true,
+    "allowlisted_paths_required_for_file_content": false,
     "source_files_are_republished_only_from_allowlisted_formats": true,
     "content_max_file_bytes": 2000000,
     "content_allowlisted_extensions": [
