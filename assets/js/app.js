@@ -149,8 +149,8 @@ async function loadFileBody(f){
  }catch(e){
   if(ext==="svg"&&svgSource&&svgSource.isConnected)svgSource.textContent="Unable to load SVG source: "+e.message;
   else if(mermaidNode&&mermaidNode.isConnected){mermaidNode.textContent="Mermaid source could not be loaded.";const box=mermaidNode.closest(".mermaid-container");if(box&&!box.querySelector(".diagram-error")){const p=document.createElement("p");p.className="diagram-error";p.textContent="Unable to load diagram source: "+e.message;box.appendChild(p);}}
-  else if(target&&target.isConnected)target.outerHTML='<div class="snapshot-error">Snapshot unavailable: '+esc(e.message)+' · <a href="'+esc(rawFileUrl(f))+'" target="_blank" rel="noopener noreferrer">Open original file ↗</a></div>';
-  setFileStatus(f,"Snapshot load failed · "+e.message);
+  else if(target&&target.isConnected)target.outerHTML='<div class="snapshot-error">Source unavailable: '+esc(e.message)+' · <a href="'+esc(rawFileUrl(f))+'" target="_blank" rel="noopener noreferrer">Open original file ↗</a></div>';
+  setFileStatus(f,(snapshotUrl(f)?"Snapshot":"Upstream source")+" load failed · "+e.message);
  }
 }
 function renderHome(){
