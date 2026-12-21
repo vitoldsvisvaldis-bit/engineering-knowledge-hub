@@ -144,7 +144,7 @@ async function loadHtmlPreview(f){
   frame._ekhResizeHandler=e=>{
    if(e.source!==frame.contentWindow||!e.data||e.data.type!=="ekh-preview-height")return;
    const h=Number(e.data.height);
-   if(Number.isFinite(h)&&h>0)frame.style.height=Math.max(360,Math.min(h,15000))+"px";
+   if(Number.isFinite(h)&&h>0)frame.style.setProperty("height",Math.max(360,Math.min(h,15000))+"px","important");frame.style.setProperty("max-height","none","important");
   };
   window.addEventListener("message",frame._ekhResizeHandler);
   frame.srcdoc=previewSource;
