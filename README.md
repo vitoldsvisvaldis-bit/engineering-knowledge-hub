@@ -20,6 +20,7 @@ An Obsidian-inspired engineering wiki and digital notebook over GitHub repositor
 - Wiki notes are curated context and must not silently replace upstream source files.
 - Public artifact records retain source repository, path, commit SHA, tree SHA, blob SHA and size where available.
 - Snapshots are read-only study copies pinned to source commits.
+- Hidden paths (for example `.github/` and dotfiles) remain metadata-only because GitHub Pages excludes hidden paths from upload artifacts by default.
 - The public catalog includes only sources explicitly registered and verified public during the build.
 
 ## Security boundary
