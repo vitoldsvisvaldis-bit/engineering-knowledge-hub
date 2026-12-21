@@ -161,11 +161,11 @@ function closeSearch(){$("#search-overlay").hidden=true;$("#global-search").valu
 function openSearchResult(i){const x=state.searchMatches[i];if(!x)return;closeSearch();if(x.kind==="note")openNote(x.ref);else if(x.kind==="repository")openRepository(x.ref);else openFile(x.ref);}
 async function init(){
  try{
-  const [repos,files,rels]=await Promise.all([loadJSON("catalog/repositories.json?v=20261221-13"),loadJSON("catalog/files.json?v=20261221-13"),loadJSON("catalog/relationships.json?v=20261221-13").catch(()=>({relationships:[]}))]);
+  const [repos,files,rels]=await Promise.all([loadJSON("catalog/repositories.json?v=20261221-14"),loadJSON("catalog/files.json?v=20261221-14"),loadJSON("catalog/relationships.json?v=20261221-14").catch(()=>({relationships:[]}))]);
   if(!Array.isArray(repos.repositories)||!Array.isArray(files.files))throw new Error("Unexpected catalog schema");
   if(files.status!=="public-content-snapshot"||Number(files.content_files||0)<1)throw new Error("Public catalog has no validated content snapshots");
   state.repositories=repos.repositories;state.files=files.files;state.relationships=Array.isArray(rels.relationships)?rels.relationships:[];
-  const loaded=await Promise.all(NOTE_PATHS.map(async path=>{try{return {path,content:await loadText(path+"?v=20261221-13")};}catch(e){console.error("[EKH note]",path,e);return null;}}));
+  const loaded=await Promise.all(NOTE_PATHS.map(async path=>{try{return {path,content:await loadText(path+"?v=20261221-14")};}catch(e){console.error("[EKH note]",path,e);return null;}}));
   state.notes=loaded.filter(Boolean);renderNoteTree();renderRepoTree();buildSearchIndex();$("#file-count").textContent=state.files.length.toLocaleString();let initial=findNote("wiki/Start-here")||state.notes[0];try{const hash=decodeURIComponent(location.hash.slice(1));if(hash){const requested=findNote(hash);if(requested)initial=requested;}}catch(_){}if(initial)openNote(initial);else renderView("home");setStatus("Ready · "+repos.inventory_date+" catalog · "+files.content_files+" public snapshots");
  }catch(e){console.error("[EKH startup]",e);$("#document-content").innerHTML='<div class="fatal-state">Workspace initialization failed: '+esc(e.message)+'</div>';setStatus("Startup error · "+e.message);}
 }
