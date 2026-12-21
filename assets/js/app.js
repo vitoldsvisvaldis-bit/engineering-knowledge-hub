@@ -70,7 +70,7 @@ function renderFile(f){
  let body=(ext==="mmd"||ext==="mermaid")&&f.content_available&&url?'<section class="mermaid-container"><div id="source-mermaid" class="mermaid">Loading Mermaid source…</div><details class="diagram-source"><summary>Diagram source</summary><pre><code id="mermaid-source-code">Loading…</code></pre></details></section>':isHtml?'<div class="html-preview-tools"><div class="html-mode-switch" role="group" aria-label="HTML view"><button class="html-mode active" type="button" data-html-mode="preview">Preview</button><button class="html-mode" type="button" data-html-mode="source">Source</button></div><span class="html-preview-state" id="html-preview-state">Loading page…</span></div><iframe id="html-preview-frame" class="viewer-frame html-preview-frame" sandbox="allow-scripts allow-forms allow-popups" title="Rendered page: '+esc(f.path)+'"></iframe><pre id="html-source-panel" class="html-source-panel" hidden><code id="html-source-code">Loading HTML source…</code></pre>':!f.content_available||!url?'<div class="empty-state">This file is indexed but no public in-page snapshot is available.</div>':["png","jpg","jpeg","gif","webp","avif"].includes(ext)?'<img src="'+esc(url)+'" alt="'+esc(f.path)+'">':ext==="pdf"?'<iframe class="viewer-frame" src="'+esc(url)+'" title="'+esc(f.path)+'"></iframe>':'<pre id="source-file-content"><code>Loading source content…</code></pre>';
  return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">'+esc(f.category)+'</span><span>·</span><span>Commit-pinned source artifact</span></div><h1>'+esc(f.path.split("/").pop())+'</h1><p class="doc-description">'+esc(f.path)+'</p><div class="doc-meta"><span class="meta-chip">'+esc(f.owner+"/"+f.repo)+'</span><span class="meta-chip">'+esc(ext||"no extension")+'</span><span class="meta-chip">'+esc(bytes(f.size_bytes))+'</span></div>'+body+'<div class="doc-footer">Read-only snapshot · upstream Git repository remains authoritative.</div></article>';
 }
-async async function loadHtmlPreview(f){
+async function loadHtmlPreview(f){
  const frame=$("#html-preview-frame"),code=$("#html-source-code"),stateNode=$("#html-preview-state");
  if(!frame||!code)return;
  try{
@@ -82,16 +82,38 @@ async async function loadHtmlPreview(f){
   const baseTag='<base href="'+base.replace(/"/g,"%22").replace(/[^\x20-\x7E]/g,c=>encodeURIComponent(c))+'">';
   if(/<head(?:\s[^>]*)?>/i.test(source))source=source.replace(/<head(?:\s[^>]*)?>/i,m=>m+baseTag);
   else source=baseTag+source;
+  const resizeScript='<script>(()=>{const send=()=>parent.postMessage({type:"ekh-preview-height",height:Math.min(Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0),15000)},"*");new ResizeObserver(send).observe(document.documentElement);window.addEventListener("load",send);setTimeout(send,250);setTimeout(send,1000);})();<\\/script>';
+  if(/<\\/body>/i.test(source))source=source.replace(/<\\/body>/i,resizeScript+"</body>");
+  else source+=resizeScript;
+  if(frame._ekhResizeHandler)window.removeEventListener("message",frame._ekhResizeHandler);
+  frame._ekhResizeHandler=e=>{if(e.source!==frame.contentWindow||!e.data||e.data.type!=="ekh-preview-height")return;const h=Number(e.data.height);if(Number.isFinite(h)&&h>0)frame.style.height=Math.max(480,Math.min(h,15000))+"px";};
+  window.addEventListener("message",frame._ekhResizeHandler);
   frame.srcdoc=source;
-  if(stateNode)stateNode.textContent="Preview ready · isolated";
+  if(stateNode)stateNode.textContent="Preview ready · isolated · page-height scrolling";
  }catch(e){if(stateNode)stateNode.textContent="Preview unavailable: "+e.message;code.textContent="Unable to load HTML source: "+e.message;}
 }
 
-async async function loadFileBody(f){
- if(!f.content_available||!f.content_url||f.size_bytes>1500000||["png","jpg","jpeg","gif","webp","avif","pdf"].includes(String(f.extension||"").toLowerCase()))return;
- const target=$("#source-file-content");if(!target)return;
- try{const r=await fetch(new URL(f.content_url,document.baseURI),{cache:"force-cache"});if(!r.ok)throw new Error("HTTP "+r.status);const s=await r.text();const ext=String(f.extension||"").toLowerCase();if(["md","mdx","markdown"].includes(ext)){target.parentElement.outerHTML='<div class="document markdown-source">'+renderMarkdown(s)+'</div>';renderMermaid($("#document-content"));}else if(["mmd","mermaid"].includes(ext)){const node=$("#source-mermaid"),source=$("#mermaid-source-code");if(node)node.textContent=s;if(source)source.textContent=s;renderMermaid($("#document-content"));}else target.textContent=s;}
- catch(e){target.textContent="Unable to load snapshot: "+e.message;}
+async function loadFileBody(f){
+ const ext=String(f.extension||"").toLowerCase();
+ if(!f.content_available||!f.content_url||f.size_bytes>1500000||["png","jpg","jpeg","gif","webp","avif","pdf","html","htm"].includes(ext))return;
+ const target=$("#source-file-content"),mermaidNode=$("#source-mermaid"),mermaidSource=$("#mermaid-source-code");
+ if(ext!=="mmd"&&ext!=="mermaid"&&!target)return;
+ try{
+  const r=await fetch(new URL(f.content_url,document.baseURI),{cache:"force-cache"});
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  const source=await r.text();
+  if(ext==="mmd"||ext==="mermaid"){
+   if(mermaidNode)mermaidNode.textContent=source;
+   if(mermaidSource)mermaidSource.textContent=source;
+   renderMermaid($("#document-content"));
+  }else if(["md","mdx","markdown"].includes(ext)){
+   target.parentElement.outerHTML='<div class="document markdown-source">'+renderMarkdown(source)+'</div>';
+   renderMermaid($("#document-content"));
+  }else target.textContent=source;
+ }catch(e){
+  if(mermaidNode){mermaidNode.textContent="Mermaid source could not be loaded.";const box=mermaidNode.closest(".mermaid-container");if(box&&!box.querySelector(".diagram-error")){const p=document.createElement("p");p.className="diagram-error";p.textContent="Unable to load diagram source: "+e.message;box.appendChild(p);}}
+  else if(target)target.textContent="Unable to load snapshot: "+e.message;
+ }
 }
 function renderHome(){
  const cards=state.notes.map(n=>'<button class="home-card" type="button" data-open-note="'+esc(n.path)+'"><span class="card-kicker">WIKI NOTE</span><h3>'+esc(noteTitle(n))+'</h3><p>'+esc(n.path)+'</p></button>').join("");
@@ -151,7 +173,7 @@ function activateDocument(tab,html,d,status){
  setStatus(status||"Ready");renderTabs();renderContext(d);renderMermaid($("#document-content"));$("#document-content").scrollTop=Number(tab.scrollTop||0);
 }
 function renderTabs(){
- const label=t=>{if(t.type==="file")return {icon:"▧",sub:t.ref.repo+" · "+t.ref.owner,full:t.ref.path};if(t.type==="repository")return {icon:"◫",sub:t.ref.owner,full:t.ref.owner+"/"+t.ref.name};if(t.type==="note")return {icon:"▤",sub:"WIKI",full:t.ref};return {icon:"⌂",sub:"WORKSPACE",full:t.title};};
+ const label=t=>{if(t.type==="file")return {icon:"▧",sub:t.ref.owner+"/"+t.ref.repo,full:t.ref.owner+"/"+t.ref.repo+"/"+t.ref.path};if(t.type==="repository")return {icon:"◫",sub:"REPOSITORY · "+t.ref.owner,full:t.ref.owner+"/"+t.ref.name};if(t.type==="note")return {icon:"▤",sub:"WIKI NOTE",full:t.ref};return {icon:"⌂",sub:"WORKSPACE",full:t.title};};
  $("#tab-strip").innerHTML=state.tabs.map(t=>{const m=label(t);return '<div class="tab '+(t.id===state.activeId?"active":"")+'" role="presentation"><button class="tab-label" role="tab" aria-selected="'+(t.id===state.activeId)+'" type="button" data-activate-tab="'+esc(t.id)+'" title="'+esc(m.full)+'"><span class="tab-icon" aria-hidden="true">'+m.icon+'</span><span class="tab-copy"><span class="tab-title">'+esc(t.title)+'</span><span class="tab-subtitle">'+esc(m.sub)+'</span></span></button><button class="tab-close" type="button" data-close-tab="'+esc(t.id)+'" aria-label="Close '+esc(m.full)+'" title="Close tab">×</button></div>';}).join("");
 }
 function openNote(n){const t=createTab(noteId(n),noteTitle(n),"note",n.path);activateDocument(t,renderNote(n),{type:"note",note:n},"Wiki note · Hub-managed Markdown");try{history.replaceState(null,"",BASE+"#"+encodeURIComponent(n.path));}catch(_){}closeMobilePanels();}
