@@ -201,3 +201,5 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px s
  .workspace.mobile-nav-open::after,.workspace.mobile-overview-open::after{content:"";position:absolute;z-index:30;inset:0;background:rgba(5,7,11,.42)}
  .workspace.mobile-nav-open .left-sidebar,.workspace.mobile-overview-open .right-sidebar{z-index:35}
 }
+
+.html-preview-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 10px;font-size:12px;color:var(--muted,#9299a5)}.html-preview-tools a{color:var(--accent,#8da8ff);text-decoration:none}.html-preview-frame{display:block;width:100%;height:min(72vh,900px);min-height:480px;border:1px solid var(--border,#343943);border-radius:10px;background:#fff}.source-details{margin:14px 0;border:1px solid var(--border,#343943);border-radius:8px;padding:10px 12px}.source-details summary{cursor:pointer;font-size:12px;color:var(--muted,#9299a5)}.source-details pre{max-height:520px;overflow:auto}
