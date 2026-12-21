@@ -28,6 +28,7 @@ The site is deployed by GitHub Actions from the repository root. The workflow at
 - `catalog/files.json` — path-level file catalog with provenance.
 - `catalog/relationships.json` — evidence-backed relationships (currently empty).
 - `assets/` — site styles and application code.
+- `scripts/build_catalog.py` — reproducible public-source path inventory builder.
 - `scripts/validate_catalog.py` — validation and publication guardrails.
 - `.github/workflows/pages.yml` — validation and Pages deployment.
 
