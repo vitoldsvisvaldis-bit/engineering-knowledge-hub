@@ -116,7 +116,7 @@ function activateDocument(tab,html,d,status){
  setStatus(status||"Ready");renderTabs();renderContext(d);$("#document-content").scrollTop=0;
 }
 function renderTabs(){
- $("#tab-strip").innerHTML=state.tabs.map(t=>'<button class="tab '+(t.id===state.activeId?"active":"")+'" role="tab" aria-selected="'+(t.id===state.activeId)+'" type="button" data-activate-tab="'+esc(t.id)+'" title="'+esc(t.title)+'">'+esc(t.title)+'<span class="tab-close" data-close-tab="'+esc(t.id)+'" aria-label="Close tab">×</span></button>').join("");
+ $("#tab-strip").innerHTML=state.tabs.map(t=>'<div class="tab '+(t.id===state.activeId?"active":"")+'" role="presentation"><button class="tab-label" role="tab" aria-selected="'+(t.id===state.activeId)+'" type="button" data-activate-tab="'+esc(t.id)+'" title="'+esc(t.title)+'">'+esc(t.title)+'</button><button class="tab-close" type="button" data-close-tab="'+esc(t.id)+'" aria-label="Close '+esc(t.title)+'" title="Close tab">×</button></div>').join("");
 }
 function openNote(n){const t=createTab(noteId(n),noteTitle(n),"note",n.path);activateDocument(t,renderNote(n),{type:"note",note:n},"Wiki note · Hub-managed Markdown");try{history.replaceState(null,"",BASE+"#"+encodeURIComponent(n.path));}catch(_){}closeMobilePanels();}
 function openFile(f){const t=createTab(fileId(f),f.path.split("/").pop(),"file",f);activateDocument(t,renderFile(f),{type:"file",item:f},"Read-only snapshot · source commit "+String(f.source_commit||"").slice(0,12));loadFileBody(f);closeMobilePanels();}
