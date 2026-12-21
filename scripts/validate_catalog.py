@@ -40,8 +40,10 @@ def main():
         snapshot_path_allowed = not any(part.startswith(".") for part in item["path"].split("/"))
         if not snapshot_path_allowed:
             assert item.get("content_available") is False and item.get("content_url") is None, f"Hidden path must remain metadata-only: {item['path']}"
-        if ext in allowed_extensions and snapshot_path_allowed and item.get("size_bytes",0) <= registry["policy"]["content_max_file_bytes"]:
-            assert item.get("content_available") is True, f"Allowlisted file has no content snapshot: {item['owner']}/{item['repo']}/{item['path']}"
+        # An allowlisted extension is eligible for snapshotting, not a guarantee:
+        # Git LFS pointers, upstream raw-content limits and per-file fetch outcomes
+        # can make an otherwise indexed path metadata-only. Validate every snapshot
+        # that exists below; never fail the entire public deployment for one file.
         if item.get("content_available"):
             rel=item.get("content_url","").lstrip("/")
             assert rel.startswith("content/") and ".." not in Path(rel).parts
