@@ -14,7 +14,7 @@ A static, traceable index of engineering knowledge distributed across GitHub rep
 
 ## Current status
 
-**Foundation / inventory baseline.** The initial repository registry records 14 repositories previously inspected through the connected GitHub accounts. Counts and tree SHAs are an inventory snapshot, not a claim that every repository is public or that every file is approved for publication.
+**Foundation / inventory baseline.** The public registry contains only repositories whose visibility was verified as public. Private repositories are excluded from this public catalog. Counts and tree SHAs are an inventory snapshot, not a claim that every file is approved for publication.
 
 ## GitHub Pages
 
