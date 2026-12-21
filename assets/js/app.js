@@ -112,7 +112,7 @@ function renderContext(d){
 }
 function activateDocument(tab,html,d,status){
  state.activeId=tab.id;state.activeDocument=d;$("#document-content").innerHTML=html;
- $("#breadcrumbs").innerHTML="<span>"+esc(tab.title)+"</span>";
+ $("#breadcrumbs").innerHTML="<span>Workspace</span><b>/</b><span>"+esc(tab.type==="note"?"Wiki":tab.type==="file"?"Source":tab.type==="repository"?"Repositories":"Workspace")+"</span><b>/</b><span>"+esc(tab.title)+"</span>";
  setStatus(status||"Ready");renderTabs();renderContext(d);$("#document-content").scrollTop=0;
 }
 function renderTabs(){
@@ -126,15 +126,15 @@ function renderPrivateVault(){
 }
 function renderView(view){
  closeMobilePanels();
- const labels={home:"Overview",notes:"Notes",repositories:"Repositories",files:"Files"};
+ const labels={home:"Overview",notes:"Wiki notes",repositories:"Repositories",files:"Indexed files",private:"Private Vault"};
  const t=createTab("view:"+view,labels[view]||"Overview","view",view);
- const html=view==="home"?renderHome():view==="repositories"?renderRepositories():view==="files"?renderFiles():renderNotes();
- activateDocument(t,html,{type:"view",view},labels[view]||view);
+ const html=view==="home"?renderHome():view==="repositories"?renderRepositories():view==="files"?renderFiles():view==="private"?renderPrivateVault():renderNotes();
+ activateDocument(t,html,{type:"view",view},"Workspace view · "+(labels[view]||view));
  document.querySelectorAll(".nav-entry").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
 }
 function activateTab(id){const t=byId(id);if(!t)return;if(t.type==="note"){const n=state.notes.find(x=>x.path===t.ref);if(n)openNote(n);}else if(t.type==="file")openFile(t.ref);else if(t.type==="repository")openRepository(t.ref);else if(t.type==="view")renderView(t.ref);}
 function closeTab(id){const i=state.tabs.findIndex(t=>t.id===id);if(i<0)return;state.tabs.splice(i,1);if(state.activeId===id){const next=state.tabs[Math.max(0,i-1)];if(next)activateTab(next.id);else renderView("home");}else renderTabs();}
-function renderNoteTree(){$("#note-tree").innerHTML=state.notes.map(n=>'<button class="tree-item" type="button" data-open-note="'+esc(n.path)+'"><span class="tree-glyph">▤</span><span class="tree-name">'+esc(noteTitle(n))+'</span></button>').join("");}
+function renderNoteTree(){$("#note-count").textContent=state.notes.length;$("#note-tree").innerHTML=state.notes.map(n=>'<button class="tree-item" type="button" data-open-note="'+esc(n.path)+'"><span class="tree-glyph">▤</span><span class="tree-name">'+esc(noteTitle(n))+'</span></button>').join("");}
 function renderRepoTree(){
  $("#repo-count").textContent=state.repositories.length;
  $("#repository-tree").innerHTML=state.repositories.map(r=>{
