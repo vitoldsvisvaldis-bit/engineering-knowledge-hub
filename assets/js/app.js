@@ -85,10 +85,14 @@ async function loadHtmlPreview(f){
  const frame=$("#html-preview-frame"),code=$("#html-source-code"),stateNode=$("#html-preview-state");
  if(!frame||!code)return;
  try{
-  const base=new URL(f.content_url,document.baseURI).toString(),r=await fetch(base,{cache:"force-cache"});
+  const resolved=snapshotUrl(f);
+  if(!resolved)throw new Error("Invalid or unavailable snapshot URL");
+  if(Number(f.size_bytes||0)>MAX_SNAPSHOT_BYTES)throw new Error("HTML exceeds the 2 MB publication limit");
+  const base=resolved.href,r=await fetch(base,{cache:"no-store"});
   if(!r.ok)throw new Error("HTTP "+r.status);
   let source=await r.text();
-  if(source.length>2_000_000)throw new Error("HTML exceeds 2 MB preview limit");
+  if(new Blob([source]).size>MAX_SNAPSHOT_BYTES)throw new Error("HTML exceeds the 2 MB preview limit");
+  if(!frame.isConnected||!code.isConnected)return;
   code.textContent=source;
   const baseTag='<base href="'+base.replace(/"/g,"%22").replace(/[^\x20-\x7E]/g,c=>encodeURIComponent(c))+'">';
   if(/<head(?:\s[^>]*)?>/i.test(source))source=source.replace(/<head(?:\s[^>]*)?>/i,m=>m+baseTag);
@@ -102,7 +106,12 @@ async function loadHtmlPreview(f){
   window.addEventListener("message",frame._ekhResizeHandler);
   frame.srcdoc=source;
   if(stateNode)stateNode.textContent="Preview ready · isolated · page-height scrolling";
- }catch(e){if(stateNode)stateNode.textContent="Preview unavailable: "+e.message;code.textContent="Unable to load HTML source: "+e.message;}
+  setFileStatus(f,"HTML snapshot loaded · "+bytes(new Blob([source]).size));
+ }catch(e){
+  if(frame.isConnected&&stateNode)stateNode.textContent="Preview unavailable: "+e.message;
+  if(code.isConnected)code.textContent="Unable to load HTML source: "+e.message;
+  setFileStatus(f,"HTML snapshot load failed · "+e.message);
+ }
 }
 
 async function loadFileBody(f){
@@ -111,22 +120,30 @@ async function loadFileBody(f){
  const target=$("#source-file-content"),mermaidNode=$("#source-mermaid"),mermaidSource=$("#mermaid-source-code"),svgSource=$("#svg-source-code");
  if(ext!=="mmd"&&ext!=="mermaid"&&ext!=="svg"&&!target)return;
  try{
-  const resolved=snapshotUrl(f);if(!resolved)throw new Error("Invalid or unavailable snapshot URL");if(Number(f.size_bytes||0)>MAX_SNAPSHOT_BYTES)throw new Error("Snapshot exceeds the 2 MB publication limit");
+  const resolved=snapshotUrl(f);
+  if(!resolved)throw new Error("Invalid or unavailable snapshot URL");
+  if(Number(f.size_bytes||0)>MAX_SNAPSHOT_BYTES)throw new Error("Snapshot exceeds the 2 MB publication limit");
   const r=await fetch(resolved.href,{cache:"no-store"});
   if(!r.ok)throw new Error("HTTP "+r.status);
   const source=await r.text();
   if(new Blob([source]).size>MAX_SNAPSHOT_BYTES)throw new Error("Downloaded content exceeds the 2 MB viewer limit");
-  if(ext==="svg"){if(svgSource)svgSource.textContent=source;}else if(ext==="mmd"||ext==="mermaid"){
-   if(mermaidNode){mermaidNode.textContent=source;delete mermaidNode.dataset.rendered;}
-   if(mermaidSource)mermaidSource.textContent=source;
-   renderMermaid($("#document-content"));
+  if(ext==="svg"){if(!svgSource||!svgSource.isConnected)return;svgSource.textContent=source;}
+  else if(ext==="mmd"||ext==="mermaid"){
+   if(!mermaidNode||!mermaidNode.isConnected)return;
+   mermaidNode.textContent=source;delete mermaidNode.dataset.rendered;
+   if(mermaidSource&&mermaidSource.isConnected)mermaidSource.textContent=source;
+   if(isActiveFile(f))renderMermaid($("#document-content"));
   }else if(["md","mdx","markdown"].includes(ext)){
+   if(!target||!target.isConnected)return;
    target.parentElement.outerHTML='<div class="document markdown-source">'+renderMarkdown(source)+'</div>';
-   renderMermaid($("#document-content"));
-  }else target.textContent=source;
+   if(isActiveFile(f)){renderContext(state.activeDocument);renderMermaid($("#document-content"));}
+  }else{if(!target||!target.isConnected)return;target.textContent=source;}
+  setFileStatus(f,"Snapshot loaded · "+bytes(new Blob([source]).size)+" · source commit "+String(f.source_commit||"").slice(0,12));
  }catch(e){
-  if(ext==="svg"&&svgSource){svgSource.textContent="Unable to load SVG source: "+e.message;}else if(mermaidNode){mermaidNode.textContent="Mermaid source could not be loaded.";const box=mermaidNode.closest(".mermaid-container");if(box&&!box.querySelector(".diagram-error")){const p=document.createElement("p");p.className="diagram-error";p.textContent="Unable to load diagram source: "+e.message;box.appendChild(p);}}
-  else if(target)target.textContent="Unable to load snapshot: "+e.message;
+  if(ext==="svg"&&svgSource&&svgSource.isConnected)svgSource.textContent="Unable to load SVG source: "+e.message;
+  else if(mermaidNode&&mermaidNode.isConnected){mermaidNode.textContent="Mermaid source could not be loaded.";const box=mermaidNode.closest(".mermaid-container");if(box&&!box.querySelector(".diagram-error")){const p=document.createElement("p");p.className="diagram-error";p.textContent="Unable to load diagram source: "+e.message;box.appendChild(p);}}
+  else if(target&&target.isConnected)target.textContent="Unable to load snapshot: "+e.message;
+  setFileStatus(f,"Snapshot load failed · "+e.message);
  }
 }
 function renderHome(){
