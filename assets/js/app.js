@@ -28,7 +28,7 @@ function renderMarkdown(source){
  function fp(){if(para.length){out.push("<p>"+para.map(inlineMarkdown).join("<br>")+"</p>");para=[];}}
  function fl(){if(list.length){const tag=ordered?"ol":"ul";out.push("<"+tag+">"+list.map(x=>"<li>"+inlineMarkdown(x)+"</li>").join("")+"</"+tag+">");list=[];}}
  for(let i=0;i<lines.length;i++){ const line=lines[i];
-  if(line.includes("|")&&i+1<lines.length&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1])){fp();fl();const rows=[line,...[]];let j=i+2;while(j<lines.length&&lines[j].includes("|")){rows.push(lines[j]);j++;}const cells=row=>row.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(x=>x.trim());const head=cells(rows[0]);const body=rows.slice(2).map(cells);out.push("<table><thead><tr>"+head.map(x=>"<th>"+inlineMarkdown(x)+"</th>").join("")+"</tr></thead><tbody>"+body.map(r=>"<tr>"+head.map((_,k)=>"<td>"+inlineMarkdown(r[k]||"")+"</td>").join("")+"</tr>").join("")+"</tbody></table>");i=j-1;continue;}
+  if(line.includes("|")&&i+1<lines.length&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1])){fp();fl();const rows=[line,...[]];let j=i+2;while(j<lines.length&&lines[j].includes("|")){rows.push(lines[j]);j++;}const cells=row=>row.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(x=>x.trim());const head=cells(rows[0]);const body=rows.slice(1).map(cells);out.push("<table><thead><tr>"+head.map(x=>"<th>"+inlineMarkdown(x)+"</th>").join("")+"</tr></thead><tbody>"+body.map(r=>"<tr>"+head.map((_,k)=>"<td>"+inlineMarkdown(r[k]||"")+"</td>").join("")+"</tr>").join("")+"</tbody></table>");i=j-1;continue;}
 
   const fence=line.match(/^\s*\x60{3}([\w+-]*)\s*$/);
   if(fence&&!inCode){fp();fl();inCode=true;lang=fence[1];code=[];continue;}
