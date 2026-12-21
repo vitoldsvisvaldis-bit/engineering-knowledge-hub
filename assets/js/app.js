@@ -55,7 +55,7 @@ function rawFileUrl(f){
 }
 function renderFile(f){
  const ext=String(f.extension||"").toLowerCase(),url=f.content_url?new URL(f.content_url,document.baseURI).toString():"";
- const isHtml=ext==="html"||ext==="htm";
+ const isHtml=(ext==="html"||ext==="htm")&&!!f.content_available&&!!url;
  let body=isHtml?'<div class="html-preview-tools"><div class="html-mode-switch" role="group" aria-label="HTML view"><button class="html-mode active" type="button" data-html-mode="preview">Preview</button><button class="html-mode" type="button" data-html-mode="source">Source</button></div><span class="html-preview-state" id="html-preview-state">Loading page…</span></div><iframe id="html-preview-frame" class="viewer-frame html-preview-frame" sandbox="allow-scripts allow-forms allow-popups" title="Rendered page: '+esc(f.path)+'"></iframe><pre id="html-source-panel" class="html-source-panel" hidden><code id="html-source-code">Loading HTML source…</code></pre>':!f.content_available||!url?'<div class="empty-state">This file is indexed but no public in-page snapshot is available.</div>':["png","jpg","jpeg","gif","webp","avif"].includes(ext)?'<img src="'+esc(url)+'" alt="'+esc(f.path)+'">':ext==="pdf"?'<iframe class="viewer-frame" src="'+esc(url)+'" title="'+esc(f.path)+'"></iframe>':'<pre id="source-file-content"><code>Loading source content…</code></pre>';
  return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">'+esc(f.category)+'</span><span>·</span><span>Commit-pinned source artifact</span></div><h1>'+esc(f.path.split("/").pop())+'</h1><p class="doc-description">'+esc(f.path)+'</p><div class="doc-meta"><span class="meta-chip">'+esc(f.owner+"/"+f.repo)+'</span><span class="meta-chip">'+esc(ext||"no extension")+'</span><span class="meta-chip">'+esc(bytes(f.size_bytes))+'</span></div>'+body+'<div class="doc-footer">Read-only snapshot · upstream Git repository remains authoritative.</div></article>';
 }
@@ -63,7 +63,7 @@ async function loadHtmlPreview(f){
  const frame=$("#html-preview-frame"),code=$("#html-source-code"),stateNode=$("#html-preview-state");
  if(!frame||!code)return;
  try{
-  const base=rawFileUrl(f),r=await fetch(base,{cache:"force-cache"});
+  const base=new URL(f.content_url,document.baseURI).toString(),r=await fetch(base,{cache:"force-cache"});
   if(!r.ok)throw new Error("HTTP "+r.status);
   let source=await r.text();
   if(source.length>2_000_000)throw new Error("HTML exceeds 2 MB preview limit");
