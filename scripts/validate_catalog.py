@@ -37,7 +37,8 @@ def main():
         assert item["source_url"].startswith("https://github.com/")
         unique=(key[0],key[1],item["path"]); assert unique not in seen; seen.add(unique)
         ext=str(item.get("extension") or "").lower()
-        if ext in allowed_extensions and item.get("size_bytes",0) <= registry["policy"]["content_max_file_bytes"]:
+        snapshot_path_allowed = not any(part.startswith(".") for part in item["path"].split("/"))
+        if ext in allowed_extensions and snapshot_path_allowed and item.get("size_bytes",0) <= registry["policy"]["content_max_file_bytes"]:
             assert item.get("content_available") is True, f"Allowlisted file has no content snapshot: {item['owner']}/{item['repo']}/{item['path']}"
         if item.get("content_available"):
             rel=item.get("content_url","").lstrip("/")
