@@ -88,6 +88,23 @@ function renderFile(f){
  let body=(ext==="mmd"||ext==="mermaid")&&f.content_available&&url?'<section class="mermaid-container"><div id="source-mermaid" class="mermaid" data-rendered="loading">Loading Mermaid source…</div><details class="diagram-source"><summary>Diagram source</summary><pre><code id="mermaid-source-code">Loading…</code></pre></details></section>':isHtml?'<div class="html-preview-tools"><div class="html-mode-switch" role="group" aria-label="HTML view"><button class="html-mode active" type="button" data-html-mode="preview">Preview</button><button class="html-mode" type="button" data-html-mode="source">Source</button></div><span class="html-preview-state" id="html-preview-state">Loading page…</span></div><iframe id="html-preview-frame" class="viewer-frame html-preview-frame" sandbox="allow-scripts allow-forms allow-popups" title="Rendered page: '+esc(f.path)+'"></iframe><pre id="html-source-panel" class="html-source-panel" hidden><code id="html-source-code">Loading HTML source…</code></pre>':!url?'<div class="empty-state">Source URL unavailable. <a href="'+esc(rawFileUrl(f))+'" target="_blank" rel="noopener noreferrer">Open original file ↗</a></div>':ext==="svg"?'<div class="svg-preview-tools">SVG vector preview</div><div class="svg-preview-stage"><img class="svg-preview-image" src="'+esc(url)+'" alt="'+esc(f.path)+'"></div><details class="diagram-source"><summary>SVG source</summary><pre><code id="svg-source-code">Loading SVG source…</code></pre></details>':["png","jpg","jpeg","gif","webp","avif"].includes(ext)?'<img src="'+esc(url)+'" alt="'+esc(f.path)+'">':ext==="pdf"?'<iframe class="viewer-frame" src="'+esc(url)+'" title="'+esc(f.path)+'"></iframe>':'<pre id="source-file-content"><code>Loading source content…</code></pre>';
  return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">'+esc(f.category)+'</span><span>·</span><span>Commit-pinned source artifact</span></div><h1>'+esc(f.path.split("/").pop())+'</h1><p class="doc-description">'+esc(f.path)+'</p><div class="doc-meta"><span class="meta-chip">'+esc(f.owner+"/"+f.repo)+'</span><span class="meta-chip">'+esc(ext||"no extension")+'</span><span class="meta-chip">'+esc(bytes(f.size_bytes))+'</span></div>'+body+'<div class="doc-footer">Read-only snapshot · upstream Git repository remains authoritative. <a href="'+esc(rawFileUrl(f))+'" target="_blank" rel="noopener noreferrer">Open raw source ↗</a></div></article>';
 }
+function htmlRedirectTarget(source){
+ const meta=source.match(/<meta\b[^>]*http-equiv\s*=\s*["']?refresh["']?[^>]*content\s*=\s*["'][^"']*?url\s*=\s*([^;"']+)/i);
+ if(meta)return meta[1].trim();
+ const script=source.match(/\blocation\.replace\(\s*["']([^"']+)["']\s*\)/i);
+ return script?script[1].trim():null;
+}
+function normalizeHtmlPreviewSource(source){
+ const html=source.match(/<html\b[^>]*>/i),lower=source.toLowerCase(),close=lower.indexOf("</style>");
+ const style=lower.indexOf("<style");
+ if(!html||close<=html.index||style>=0&&style<close)return {html:source,repaired:false};
+ const start=html.index+html[0].length,prefix=source.slice(start,close);
+ const meta=[...prefix.matchAll(/<meta\b[^>]*>/gi)].map(x=>x[0]).join("");
+ const title=(prefix.match(/<title\b[^>]*>[\s\S]*?<\/title>/i)||[])[0]||"";
+ const css=prefix.replace(/<meta\b[^>]*>/gi,"").replace(/<title\b[^>]*>[\s\S]*?<\/title>/gi,"").trim();
+ const head="<head>"+meta+title+"<style>"+css+"</style></head>";
+ return {html:source.slice(0,start)+head+source.slice(close+8),repaired:true};
+}
 async function loadHtmlPreview(f){
  const frame=$("#html-preview-frame"),code=$("#html-source-code"),stateNode=$("#html-preview-state");
  if(!frame||!code)return;
@@ -95,29 +112,49 @@ async function loadHtmlPreview(f){
   const resolved=contentUrl(f);
   if(!resolved)throw new Error("No valid source URL is available");
   if(Number(f.size_bytes||0)>MAX_SNAPSHOT_BYTES)throw new Error("HTML exceeds the 2 MB viewer limit");
-  const base=resolved.href,r=await fetch(base,{mode:"cors",credentials:"omit",cache:"no-store"});
-  if(!r.ok)throw new Error("HTTP "+r.status);
-  let source=await r.text();
-  if(new Blob([source]).size>MAX_SNAPSHOT_BYTES)throw new Error("HTML exceeds the 2 MB preview limit");
+  const fetchHtml=async url=>{
+   const response=await fetch(url,{mode:"cors",credentials:"omit",cache:"no-store"});
+   if(!response.ok)throw new Error("HTTP "+response.status+" while loading "+new URL(url).pathname.split("/").pop());
+   const text=await response.text();
+   if(new Blob([text]).size>MAX_SNAPSHOT_BYTES)throw new Error("HTML exceeds the 2 MB preview limit");
+   return text;
+  };
+  const original=await fetchHtml(resolved.href);
   if(!frame.isConnected||!code.isConnected)return;
-  code.textContent=source;
-  const baseTag='<base href="'+base.replace(/"/g,"%22").replace(/[^\x20-\x7E]/g,c=>encodeURIComponent(c))+'">';
-  if(/<head(?:\s[^>]*)?>/i.test(source))source=source.replace(/<head(?:\s[^>]*)?>/i,m=>m+baseTag);
-  else source=baseTag+source;
+  code.textContent=original;
+  let previewSource=original,previewUrl=resolved.href,redirected=false;
+  const redirect=htmlRedirectTarget(original);
+  if(redirect){
+   const target=new URL(redirect,resolved.href),root=new URL(BASE,location.origin),contentRoot=new URL("content/",root);
+   if(target.origin!==root.origin||!target.pathname.startsWith(contentRoot.pathname)||target.username||target.password||target.search)throw new Error("HTML redirect is outside the published content area");
+   previewSource=await fetchHtml(target.href);
+   previewUrl=target.href;
+   redirected=true;
+  }
+  const normalized=normalizeHtmlPreviewSource(previewSource);
+  previewSource=normalized.html;
+  const baseTag='<base href="'+previewUrl.replace(/"/g,"%22").replace(/[^\x20-\x7E]/g,c=>encodeURIComponent(c))+'">';
+  if(/<head(?:\s[^>]*)?>/i.test(previewSource))previewSource=previewSource.replace(/<head(?:\s[^>]*)?>/i,m=>m+baseTag);
+  else previewSource=baseTag+previewSource;
   const resizeScript='<script>(()=>{const send=()=>parent.postMessage({type:"ekh-preview-height",height:Math.min(Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0),15000)},"*");new ResizeObserver(send).observe(document.documentElement);window.addEventListener("load",send);setTimeout(send,250);setTimeout(send,1000);})();</scr'+'ipt>';
-  const lowerSource=source.toLowerCase(),bodyEnd=lowerSource.lastIndexOf("</body>");
-  if(bodyEnd>=0)source=source.slice(0,bodyEnd)+resizeScript+source.slice(bodyEnd);
-  else source+=resizeScript;
+  const lower=previewSource.toLowerCase(),bodyEnd=lower.lastIndexOf("</body>");
+  if(bodyEnd>=0)previewSource=previewSource.slice(0,bodyEnd)+resizeScript+previewSource.slice(bodyEnd);
+  else previewSource+=resizeScript;
   if(frame._ekhResizeHandler)window.removeEventListener("message",frame._ekhResizeHandler);
-  frame._ekhResizeHandler=e=>{if(e.source!==frame.contentWindow||!e.data||e.data.type!=="ekh-preview-height")return;const h=Number(e.data.height);if(Number.isFinite(h)&&h>0)frame.style.height="min(72vh,900px)";};
+  frame._ekhResizeHandler=e=>{
+   if(e.source!==frame.contentWindow||!e.data||e.data.type!=="ekh-preview-height")return;
+   const h=Number(e.data.height);
+   if(Number.isFinite(h)&&h>0)frame.style.height=Math.max(360,Math.min(h,15000))+"px";
+  };
   window.addEventListener("message",frame._ekhResizeHandler);
-  frame.srcdoc=source;
-  if(stateNode)stateNode.textContent="Preview ready · isolated · page-height scrolling";
-  setFileStatus(f,(snapshotUrl(f)?"Snapshot":"Upstream source")+" loaded · "+bytes(new Blob([source]).size));
+  frame.srcdoc=previewSource;
+  const notes=[redirected?"redirect resolved":null,normalized.repaired?"malformed head/style wrapper repaired for preview":null].filter(Boolean);
+  if(stateNode)stateNode.textContent="Preview ready · isolated"+(notes.length?" · "+notes.join(" · "):"");
+  setFileStatus(f,(snapshotUrl(f)?"Snapshot":"Upstream source")+" loaded · "+bytes(new Blob([previewSource]).size)+(redirected?" · redirect resolved":"")+(normalized.repaired?" · HTML wrapper repaired":""));
  }catch(e){
   if(frame.isConnected&&stateNode)stateNode.innerHTML='Preview unavailable: '+esc(e.message)+' · <a href="'+esc(rawFileUrl(f))+'" target="_blank" rel="noopener noreferrer">Open original HTML ↗</a>';
   if(code.isConnected)code.textContent="Unable to load HTML source: "+e.message;
-  setFileStatus(f,"HTML snapshot load failed · "+e.message);
+  setFileStatus(f,"HTML preview failed · "+e.message);
  }
 }
 
