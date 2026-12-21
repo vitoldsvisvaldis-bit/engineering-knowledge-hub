@@ -1,4 +1,4 @@
-document.documentElement.dataset.ekhAppLoaded = "true";
+document.documentElement.dataset.ekhAppLoaded = "true";\nwindow.addEventListener("error", event => console.error("[EKH runtime]", event.message, event.filename, event.lineno));\nwindow.addEventListener("unhandledrejection", event => console.error("[EKH async]", event.reason));
 
 async function loadJSON(path) {
   const response = await fetch(path, { cache: "no-store" });
@@ -47,8 +47,8 @@ function renderFiles(items) {
   document.querySelector("#file-result-count").textContent=filtered.length+" files";
 }
 function rawFileURL(item) {
-  const path=String(item.path).split("/").map(encodeURIComponent).join("/");
-  return "https://raw.githubusercontent.com/"+encodeURIComponent(item.owner)+"/"+encodeURIComponent(item.repo)+"/"+encodeURIComponent(item.source_commit)+"/"+path;
+  if (!item.content_available || !item.content_url) throw new Error("No same-origin content snapshot is available for this file.");
+  return new URL(item.content_url, document.baseURI).toString();
 }
 function renderMarkdown(source) {
   const blocks=source.replace(/\r\n?/g,"\n").split(/\n{2,}/);
@@ -80,7 +80,7 @@ async function openFileViewer(item) {
   panel.scrollIntoView({behavior:"smooth",block:"start"});
   const fileName=String(item.path).split("/").pop();
   const ext=String(item.extension || (fileName.includes(".") ? fileName.split(".").pop() : "") || "").toLowerCase();
-  const url=rawFileURL(item);
+  let url;\n  try { url=rawFileURL(item); } catch(error) { setViewerStatus(error.message+" This format may be excluded by the publication allowlist or exceed the size limit."); return; }
   const imageTypes=["png","jpg","jpeg","gif","webp","avif"];
   if(imageTypes.includes(ext)){
     const img=document.createElement("img");img.className="viewer-image";img.alt=item.path;img.src=url;
@@ -120,7 +120,7 @@ async function openFileViewer(item) {
 }
 async function loadRepositories(){
   try{
-    const data=await loadJSON("/engineering-knowledge-hub/catalog/repositories.json?v=20261221-3");
+    const data=await loadJSON("/engineering-knowledge-hub/catalog/repositories.json?v=20261221-5");
     if(!Array.isArray(data.repositories)||!data.totals)throw new Error("Unexpected repositories catalog schema");
     document.querySelector("#repo-total").textContent=Number(data.totals.repositories).toLocaleString();
     document.querySelector("#tree-total").textContent=Number(data.totals.trees).toLocaleString();
@@ -135,10 +135,10 @@ async function loadRepositories(){
 }
 async function loadFiles(){
   try{
-    const data=await loadJSON("/engineering-knowledge-hub/catalog/files.json?v=20261221-3");
+    const data=await loadJSON("/engineering-knowledge-hub/catalog/files.json?v=20261221-5");
     if(!Array.isArray(data.files)||typeof data.total_files!=="number")throw new Error("Unexpected file catalog schema");
     indexedFiles=data.files;
-    document.querySelector("#file-total").textContent=Number(data.total_files).toLocaleString();
+    document.querySelector("#file-total").textContent=Number(data.total_files).toLocaleString()+" · "+Number(data.content_files||0).toLocaleString()+" with in-page content";
     const repositories=[...new Set(data.files.map(item=>item.owner+"/"+item.repo))].sort();
     document.querySelector("#file-repo").innerHTML='<option value="">All repositories</option>'+repositories.map(repo=>'<option value="'+esc(repo)+'">'+esc(repo)+"</option>").join("");
     const categories=Object.keys(data.category_counts||{}).sort();
