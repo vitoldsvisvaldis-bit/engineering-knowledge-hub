@@ -89,7 +89,7 @@ def main():
             category_counts[kind]=category_counts.get(kind,0)+1
             encoded_path="/".join(quote(part,safe="") for part in path.split("/"))
             content_path=safe_snapshot(owner,name,commit_sha,path)
-            item={"owner":owner,"repo":name,"path":path,"size_bytes":blob.get("size"),"extension":ext or None,"category":kind,"blob_sha":blob["sha"],"source_commit":commit_sha,"source_tree":tree_sha,"source_url":f"https://github.com/{owner}/{quote(name,safe='')}/blob/{commit_sha}/{encoded_path}","content_url":("/"+content_path) if content_path else None,"content_available":bool(content_path)}
+            item={"owner":owner,"repo":name,"path":path,"size_bytes":blob.get("size"),"extension":ext or None,"category":kind,"blob_sha":blob["sha"],"source_commit":commit_sha,"source_tree":tree_sha,"source_url":f"https://github.com/{owner}/{quote(name,safe='')}/blob/{commit_sha}/{encoded_path}","content_url":content_path if content_path else None,"content_available":bool(content_path)}
             files.append(item)
     total_blobs=sum(x["files"] for x in repositories); total_trees=sum(x["directories"] for x in repositories)
     write_json(ROOT/"catalog/repositories.json",{"schema_version":"1.0.0","inventory_date":now,"source":"GitHub REST API; public repository metadata and recursive Git trees","caveat":"Only explicitly registered sources verified public at build time are included. Allowlisted file formats are snapshotted at pinned source commits and served from this site; private repositories are excluded.","totals":{"repositories":len(repositories),"blobs":total_blobs,"trees":total_trees,"entries":total_blobs+total_trees},"repositories":repositories})
