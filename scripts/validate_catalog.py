@@ -38,6 +38,8 @@ def main():
         unique=(key[0],key[1],item["path"]); assert unique not in seen; seen.add(unique)
         ext=str(item.get("extension") or "").lower()
         snapshot_path_allowed = not any(part.startswith(".") for part in item["path"].split("/"))
+        if not snapshot_path_allowed:
+            assert item.get("content_available") is False and item.get("content_url") is None, f"Hidden path must remain metadata-only: {item['path']}"
         if ext in allowed_extensions and snapshot_path_allowed and item.get("size_bytes",0) <= registry["policy"]["content_max_file_bytes"]:
             assert item.get("content_available") is True, f"Allowlisted file has no content snapshot: {item['owner']}/{item['repo']}/{item['path']}"
         if item.get("content_available"):
