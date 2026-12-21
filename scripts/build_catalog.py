@@ -41,7 +41,8 @@ def safe_snapshot(owner, repo, commit_sha, path, allowed_extensions):
     parts = path.split("/")
     lowered = [part.lower() for part in parts]
     ext = Path(path).suffix.lower().lstrip(".")
-    if any(part in DENIED_PARTS or part.startswith(".env") for part in lowered): return None
+    # GitHub Pages excludes hidden paths from upload-pages-artifact by default. Keep them metadata-only.
+    if any(part.startswith(".") or part in DENIED_PARTS for part in lowered): return None
     if ext not in allowed_extensions: return None
     target = CONTENT_ROOT / owner / repo / commit_sha / Path(*parts)
     try: target.resolve().relative_to(CONTENT_ROOT.resolve())
