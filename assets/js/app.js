@@ -1,3 +1,5 @@
+document.documentElement.dataset.ekhAppLoaded = "true";
+
 async function loadJSON(path) {
   const response = await fetch(path, { cache: "no-store" });
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
@@ -64,7 +66,7 @@ function renderFiles(items) {
 
 async function loadRepositories() {
   try {
-    const data = await loadJSON("./catalog/repositories.json");
+    const data = await loadJSON("/engineering-knowledge-hub/catalog/repositories.json?v=20261221-2");
     if (!Array.isArray(data.repositories) || !data.totals) throw new Error("Unexpected repositories catalog schema");
     document.querySelector("#repo-total").textContent = Number(data.totals.repositories).toLocaleString();
     document.querySelector("#tree-total").textContent = Number(data.totals.trees).toLocaleString();
@@ -84,7 +86,7 @@ async function loadRepositories() {
 
 async function loadFiles() {
   try {
-    const data = await loadJSON("./catalog/files.json");
+    const data = await loadJSON("/engineering-knowledge-hub/catalog/files.json?v=20261221-2");
     if (!Array.isArray(data.files) || typeof data.total_files !== "number") throw new Error("Unexpected file catalog schema");
     document.querySelector("#file-total").textContent = Number(data.total_files).toLocaleString();
     const repositories = [...new Set(data.files.map(item => item.owner + "/" + item.repo))].sort();
