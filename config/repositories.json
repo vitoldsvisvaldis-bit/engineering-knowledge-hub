@@ -1,0 +1,112 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-21",
+  "policy": {
+    "default_mode": "metadata-only",
+    "file_indexing_requires_verified_public_visibility": true,
+    "source_files_are_not_republished": true,
+    "private_sources": "exclude",
+    "secrets_and_credentials": "deny",
+    "allowlisted_paths_required_for_file_content": true
+  },
+  "sources": [
+    {
+      "owner": "vitoldsvisvaldis-bit",
+      "repo": "recon",
+      "role": "research-and-reconstruction",
+      "mode": "metadata-only",
+      "verified_visibility": false
+    },
+    {
+      "owner": "vitoldsvisvaldis-bit",
+      "repo": "recon-refactoring",
+      "role": "research-and-refactoring",
+      "mode": "metadata-only",
+      "verified_visibility": false
+    },
+    {
+      "owner": "vitoldsvisvaldis-bit",
+      "repo": "SW_Station",
+      "role": "cea-engineering-station",
+      "mode": "metadata-only",
+      "verified_visibility": false
+    },
+    {
+      "owner": "vitoldsvisvaldis-bit",
+      "repo": "WT",
+      "role": "product-concept",
+      "mode": "metadata-only",
+      "verified_visibility": false
+    },
+    {
+      "owner": "vitoldsvisvaldis-bit",
+      "repo": "BB",
+      "role": "security-research",
+      "mode": "metadata-only",
+      "verified_visibility": false
+    },
+    {
+      "owner": "vitoldsvisvaldis-bit",
+      "repo": "work",
+      "role": "workbench",
+      "mode": "metadata-only",
+      "verified_visibility": false
+    },
+    {
+      "owner": "vitoldsvisvaldis-bit",
+      "repo": "study",
+      "role": "study-notes",
+      "mode": "metadata-only",
+      "verified_visibility": false
+    },
+    {
+      "owner": "vitoldsvisvaldis-bit",
+      "repo": "docs",
+      "role": "documentation",
+      "mode": "metadata-only",
+      "verified_visibility": false
+    },
+    {
+      "owner": "vitoldsvisvaldis-bit",
+      "repo": "busines-",
+      "role": "business-research",
+      "mode": "metadata-only",
+      "verified_visibility": false
+    },
+    {
+      "owner": "vitoldsvisvaldis-bit",
+      "repo": "formulas",
+      "role": "engineering-formulas-and-reference",
+      "mode": "metadata-only",
+      "verified_visibility": false
+    },
+    {
+      "owner": "VitoOG",
+      "repo": "Landingpage",
+      "role": "public-profile-site-source",
+      "mode": "metadata-only",
+      "verified_visibility": false
+    },
+    {
+      "owner": "VitoOG",
+      "repo": "sovereign-engineering-platform",
+      "role": "sovereign-engineering-platform",
+      "mode": "metadata-only",
+      "verified_visibility": false
+    },
+    {
+      "owner": "VitoOG",
+      "repo": "golden-greens-spatial-system",
+      "role": "spatial-system",
+      "mode": "metadata-only",
+      "verified_visibility": false
+    },
+    {
+      "owner": "VitoOG",
+      "repo": "-",
+      "role": "unclassified",
+      "mode": "metadata-only",
+      "verified_visibility": false
+    }
+  ]
+}
