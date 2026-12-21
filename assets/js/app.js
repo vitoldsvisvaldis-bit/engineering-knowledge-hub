@@ -1,4 +1,6 @@
-document.documentElement.dataset.ekhAppLoaded = "true";\nwindow.addEventListener("error", event => console.error("[EKH runtime]", event.message, event.filename, event.lineno));\nwindow.addEventListener("unhandledrejection", event => console.error("[EKH async]", event.reason));
+document.documentElement.dataset.ekhAppLoaded = "true";
+window.addEventListener("error", event => console.error("[EKH runtime]", event.message, event.filename, event.lineno));
+window.addEventListener("unhandledrejection", event => console.error("[EKH async]", event.reason));
 
 async function loadJSON(path) {
   const response = await fetch(path, { cache: "no-store" });
@@ -51,18 +53,25 @@ function rawFileURL(item) {
   return new URL(item.content_url, document.baseURI).toString();
 }
 function renderMarkdown(source) {
-  const blocks=source.replace(/\r\n?/g,"\n").split(/\n{2,}/);
+  const blocks=source.replace(/\r
+?/g,"
+").split(/
+{2,}/);
   return blocks.map(block=>{
     const trimmed=block.trim();
     if(!trimmed) return "";
-    const fence=trimmed.match(/^```([\w+-]*)\n([\s\S]*?)```$/);
+    const fence=trimmed.match(/^```([\w+-]*)
+([\s\S]*?)```$/);
     if(fence) return '<pre class="md-code"><code>'+esc(fence[2])+'</code></pre>';
     const heading=trimmed.match(/^(#{1,6})\s+(.+)$/);
     if(heading) return "<h"+heading[1].length+">"+esc(heading[2])+"</h"+heading[1].length+">";
-    if(/^[-*+]\s/m.test(trimmed)) return "<ul>"+trimmed.split("\n").map(line=>line.match(/^[-*+]\s+(.+)$/)).filter(Boolean).map(m=>"<li>"+esc(m[1])+"</li>").join("")+"</ul>";
+    if(/^[-*+]\s/m.test(trimmed)) return "<ul>"+trimmed.split("
+").map(line=>line.match(/^[-*+]\s+(.+)$/)).filter(Boolean).map(m=>"<li>"+esc(m[1])+"</li>").join("")+"</ul>";
     if(/^>\s?/m.test(trimmed)) return "<blockquote>"+esc(trimmed.replace(/^>\s?/gm,""))+"</blockquote>";
-    return "<p>"+esc(trimmed).replace(/\n/g,"<br>")+"</p>";
-  }).join("\n");
+    return "<p>"+esc(trimmed).replace(/
+/g,"<br>")+"</p>";
+  }).join("
+");
 }
 function setViewerStatus(message) {
   document.querySelector("#viewer-status").textContent=message;
@@ -80,7 +89,8 @@ async function openFileViewer(item) {
   panel.scrollIntoView({behavior:"smooth",block:"start"});
   const fileName=String(item.path).split("/").pop();
   const ext=String(item.extension || (fileName.includes(".") ? fileName.split(".").pop() : "") || "").toLowerCase();
-  let url;\n  try { url=rawFileURL(item); } catch(error) { setViewerStatus(error.message+" This format may be excluded by the publication allowlist or exceed the size limit."); return; }
+  let url;
+  try { url=rawFileURL(item); } catch(error) { setViewerStatus(error.message+" This format may be excluded by the publication allowlist or exceed the size limit."); return; }
   const imageTypes=["png","jpg","jpeg","gif","webp","avif"];
   if(imageTypes.includes(ext)){
     const img=document.createElement("img");img.className="viewer-image";img.alt=item.path;img.src=url;
