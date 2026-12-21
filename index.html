@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Traceable index of engineering knowledge, research and artifacts across repositories.">
+<title>Engineering Knowledge Hub</title><link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body><main class="shell">
+<header><div class="eyebrow">Engineering knowledge infrastructure</div><h1>Engineering Knowledge Hub</h1><p>A central discovery layer for engineering research, system architecture, code, documentation, models and validation evidence. Source repositories remain authoritative.</p></header>
+<section class="stats" aria-label="Inventory summary"><div class="stat"><strong id="repo-total">—</strong><span>Repositories inventoried</span></div><div class="stat"><strong id="file-total">—</strong><span>Git blobs in snapshot</span></div><div class="stat"><strong id="tree-total">—</strong><span>Directories in snapshot</span></div></section>
+<div class="notice"><strong>Publication boundary.</strong> This initial release publishes repository-level metadata only. File-level indexing is disabled until source visibility and allowed paths are verified. No source files are copied into this site.</div>
+<h2 class="section-title">Repository inventory</h2><p class="muted">Snapshot date: <span id="inventory-date">—</span>. <span id="result-count"></span></p>
+<div class="toolbar"><input id="search" type="search" placeholder="Search repository or owner…" aria-label="Search repositories"><select id="owner" aria-label="Filter by owner"><option value="">All owners</option></select></div>
+<section id="repositories" class="grid" aria-live="polite"><div class="empty">Loading inventory…</div></section>
+<h2 class="section-title">Data integrity and provenance</h2><div class="panel"><p>Inventory counts and tree identifiers are retained as a baseline for reproducibility. They do not prove repository visibility, content approval, or current HEAD state.</p><p id="inventory-note" class="muted"></p><p class="muted">Next stages: verify source visibility and branches → build allowlisted file catalog → add safe Markdown/SVG/HTML viewers → map evidence and cross-repository relationships.</p></div>
+<footer>Engineering Knowledge Hub · Static catalog · Source of truth: linked Git repositories · <a href="https://github.com/vitoldsvisvaldis-bit/engineering-knowledge-hub">Repository</a></footer>
+</main><script src="assets/js/app.js" defer></script></body></html>
