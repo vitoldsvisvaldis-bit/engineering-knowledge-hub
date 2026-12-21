@@ -10,6 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 import json
+import os
 import re
 import sys
 
@@ -30,6 +31,7 @@ def api_get(path):
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "engineering-knowledge-hub-catalog-builder",
+        **({"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"]} if os.environ.get("GITHUB_TOKEN") else {}),
     })
     try:
         with urlopen(req, timeout=30) as response:
