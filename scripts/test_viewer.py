@@ -24,6 +24,8 @@ def main():
     assert "openFile(x);event.preventDefault()" in app, "Internal viewer must intercept native file links after successful open"
     assert "catch(error)" in app, "Viewer exceptions must preserve native source navigation"
     assert "rawFileUrl(f)" in app, "Every indexed file must have an upstream raw-content fallback"
+    assert 'if(!snapshotUrl(x))return;' in app, "Metadata-only file links must retain native source navigation"
+    assert 'window.open(rawFileUrl(f),"_blank","noopener,noreferrer")' in app, "Metadata-only files opened from search/wiki links must open upstream source"
     assert '<a class="repo-row"' in app and '<a class="tree-item"' in app
     assert ' href="' in app and 'target="_blank"' in app
     assert 'document.documentElement.dataset.ekhAppLoaded = "true";' in app
