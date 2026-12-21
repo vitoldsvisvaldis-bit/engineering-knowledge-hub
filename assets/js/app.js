@@ -137,9 +137,12 @@ async function loadHtmlPreview(f){
   if(/<head(?:\s[^>]*)?>/i.test(previewSource))previewSource=previewSource.replace(/<head(?:\s[^>]*)?>/i,m=>m+baseTag);
   else previewSource=baseTag+previewSource;
   const resizeScript='<script>(()=>{const send=()=>parent.postMessage({type:"ekh-preview-height",height:Math.min(Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0),15000)},"*");new ResizeObserver(send).observe(document.documentElement);window.addEventListener("load",send);setTimeout(send,250);setTimeout(send,1000);})();</scr'+'ipt>';
+  const widgetName=String(f.path||"").split("/").pop();
+  const initialModule=widgetName==="widget_ddf92369-f8a3-43c7-8e5b-8f9096c6ecb3.html"?"lighting":widgetName==="widget_f6456780-e6ab-4678-af2f-4ae0afdb8312.html"?"climate":null;
+  const moduleScript=initialModule?'<script>window.addEventListener("load",()=>{const tab=document.querySelector(\'[data-open-module="'+initialModule+'"]\');if(tab)tab.click();});</scr'+'ipt>':"";
   const lower=previewSource.toLowerCase(),bodyEnd=lower.lastIndexOf("</body>");
-  if(bodyEnd>=0)previewSource=previewSource.slice(0,bodyEnd)+resizeScript+previewSource.slice(bodyEnd);
-  else previewSource+=resizeScript;
+  if(bodyEnd>=0)previewSource=previewSource.slice(0,bodyEnd)+resizeScript+moduleScript+previewSource.slice(bodyEnd);
+  else previewSource+=resizeScript+moduleScript;
   if(frame._ekhResizeHandler)window.removeEventListener("message",frame._ekhResizeHandler);
   frame._ekhResizeHandler=e=>{
    if(e.source!==frame.contentWindow||!e.data||e.data.type!=="ekh-preview-height")return;
