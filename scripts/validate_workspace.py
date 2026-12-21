@@ -3,7 +3,6 @@
 from html.parser import HTMLParser
 from pathlib import Path
 import json
-import re
 ROOT = Path(__file__).resolve().parents[1]
 
 class Markup(HTMLParser):
@@ -48,12 +47,21 @@ def main():
         path = ROOT / rel
         assert path.is_file() and path.stat().st_size > 0, f"Missing wiki note: {rel}"
         content = path.read_text(encoding="utf-8")
-        assert re.search(r"^title:\\s*.+$", content, re.M), f"Missing title front matter: {rel}"
+        assert any(line.startswith("title:") and line.partition(":")[2].strip() for line in content.splitlines()), f"Missing title front matter: {rel}"
         notes[rel] = content
     for rel, content in notes.items():
-        for target in re.findall(r"\\[\\[(wiki/[^\\]]+)\\]\\]", content):
+        cursor = 0
+        while True:
+            start = content.find("[[wiki/", cursor)
+            if start < 0:
+                break
+            end = content.find("]]", start + 2)
+            if end < 0:
+                break
+            target = content[start + 2:end].strip()
             target = target if target.endswith(".md") else target + ".md"
             assert (ROOT / target).is_file(), f"Broken wiki link in {rel}: [[{target}]]"
+            cursor = end + 2
     private_note = notes["wiki/Private-vault.md"]
     assert "PROPOSED" in private_note and "NOT IMPLEMENTED" in private_note
     registry = json.loads((ROOT / "config/repositories.json").read_text(encoding="utf-8"))
