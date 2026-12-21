@@ -1,39 +1,109 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Traceable index of engineering knowledge, research and artifacts across repositories.">
-<title>Engineering Knowledge Hub</title><link rel="stylesheet" href="assets/css/site.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A source-linked engineering wiki and digital notebook for research, architecture and validation evidence.">
+<meta name="theme-color" content="#111318">
+<title>Engineering Knowledge Hub</title>
+<link rel="stylesheet" href="/engineering-knowledge-hub/assets/css/site.css?v=20261221-10">
 </head>
-<body id="top"><main class="shell">
-<header><div class="eyebrow">Engineering knowledge infrastructure</div><h1>Engineering Knowledge Hub</h1><p>A central discovery layer for engineering research, system architecture, code, documentation, models and validation evidence. Source repositories remain authoritative.</p></header>
-<nav class="site-nav" aria-label="Main navigation">
-<a href="#overview">Overview</a><a href="#repositories-section">Repositories</a><a href="#files-section">File catalog</a><a href="#provenance">Provenance</a>
-</nav>
-<section id="overview" class="stats" aria-label="Inventory summary"><div class="stat"><strong id="repo-total">—</strong><span>Verified public repositories</span></div><div class="stat"><strong id="file-total">—</strong><span>Indexed public files</span></div><div class="stat"><strong id="tree-total">—</strong><span>Directories in snapshot</span></div></section>
-<div class="notice"><strong>Publication boundary.</strong> Only repositories verified public are listed. Private repositories are excluded. Allowlisted public file formats are snapshotted at verified source commits and served from this site; private repositories and excluded formats are not published.</div>
-<section id="repositories-section" class="content-section"><h2 class="section-title">Repository inventory</h2><p class="muted">Snapshot date: <span id="inventory-date">—</span>. <span id="result-count"></span></p>
-<div class="toolbar"><input id="search" type="search" placeholder="Search repository or owner…" aria-label="Search repositories"><select id="owner" aria-label="Filter by owner"><option value="">All owners</option></select></div>
-<section id="repositories" class="grid" aria-live="polite"><div class="empty">Loading inventory…</div></section>
-</section><section id="files-section" class="content-section"><h2 class="section-title">File catalog</h2><p class="muted">Path-level index with source provenance. Select an entry to load its snapshotted contents directly on this page. <span id="file-result-count"></span></p>
-<div class="toolbar"><input id="file-search" type="search" placeholder="Search file path…" aria-label="Search files"><select id="file-repo" aria-label="Filter by repository"><option value="">All repositories</option></select><select id="file-category" aria-label="Filter by file type"><option value="">All file types</option></select></div>
-<section id="files" class="file-list" aria-live="polite"><div class="empty">Loading file catalog…</div></section>
-</section><section id="content-viewer" class="content-viewer" aria-live="polite" hidden>
-  <div class="viewer-toolbar"><div><div class="eyebrow">In-page content viewer</div><h3 id="viewer-title">Select a file</h3><div id="viewer-meta" class="meta"></div></div><button id="viewer-close" type="button" class="viewer-close">Close viewer</button></div>
-  <div id="viewer-status" class="viewer-status">Choose a file from the catalog to load its contents here.</div>
-  <div id="viewer-content" class="viewer-content"></div>
-</section><section id="provenance" class="content-section"><h2 class="section-title">Data integrity and provenance</h2><div class="panel"><p>Each file record stores the source commit SHA, tree SHA, blob SHA and byte size. The catalog is a point-in-time index; it must be regenerated when source branches change.</p><p id="inventory-note" class="muted"></p><p class="muted">Next stages: semantic document indexing → relationships and evidence graph → isolated Markdown/SVG/HTML viewers → scheduled refresh and change detection.</p></div>
-</section><a class="back-top" href="#top" aria-label="Back to top">↑ Top</a><footer>Engineering Knowledge Hub · Static catalog · Source of truth: linked Git repositories · <a href="https://github.com/vitoldsvisvaldis-bit/engineering-knowledge-hub">Repository</a></footer>
-</main><script>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="Engineering Knowledge Hub home">
+      <span class="brand-mark">E</span>
+      <span class="brand-copy"><strong>Engineering Knowledge Hub</strong><small>Research workspace</small></span>
+    </a>
+    <div class="top-search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input id="global-search" type="search" placeholder="Search notes, repositories, files…" aria-label="Search all knowledge">
+      <kbd>Ctrl K</kbd>
+    </div>
+    <div class="top-actions">
+      <span class="connection-state"><i></i> Public workspace</span>
+      <a class="icon-link" href="https://github.com/vitoldsvisvaldis-bit/engineering-knowledge-hub" target="_blank" rel="noopener noreferrer" aria-label="Hub source repository" title="Hub source repository">↗</a>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar left-sidebar" aria-label="Knowledge explorer">
+      <div class="sidebar-heading"><span>WORKSPACE</span><button id="collapse-left" class="quiet-icon" type="button" aria-label="Collapse explorer" title="Collapse explorer">‹</button></div>
+      <button class="nav-entry active" data-view="home" type="button"><span class="nav-symbol">⌂</span> Overview</button>
+      <button class="nav-entry" data-view="notes" type="button"><span class="nav-symbol">▤</span> Wiki notes <span id="note-count" class="nav-count">4</span></button>
+      <button class="nav-entry" data-view="repositories" type="button"><span class="nav-symbol">◫</span> Repositories</button>
+      <button class="nav-entry" data-view="files" type="button"><span class="nav-symbol">▧</span> Indexed files <span id="file-count" class="nav-count">—</span></button>
+      <div class="tree-section">
+        <div class="tree-heading"><span>NOTES</span><button class="quiet-icon" id="notes-refresh" type="button" title="Refresh notes">↻</button></div>
+        <div id="note-tree" class="tree-list"><div class="tree-loading">Loading notes…</div></div>
+      </div>
+      <div class="tree-section repo-tree-section">
+        <div class="tree-heading"><span>PUBLIC REPOSITORIES</span><span id="repo-count" class="nav-count">—</span></div>
+        <div id="repository-tree" class="tree-list"><div class="tree-loading">Loading repositories…</div></div>
+      </div>
+      <div class="sidebar-bottom">
+        <div class="scope-label"><span class="scope-dot"></span> PUBLIC INDEX ONLY</div>
+        <p>Private sources are excluded from this deployment.</p>
+      </div>
+    </aside>
+
+    <main class="notebook" id="notebook">
+      <div class="tab-strip" id="tab-strip" role="tablist" aria-label="Open documents">
+        <button class="tab active" type="button" data-tab="home">Overview <span class="tab-close" aria-hidden="true">×</span></button>
+      </div>
+      <div class="document-toolbar">
+        <div class="breadcrumbs" id="breadcrumbs"><span>Workspace</span><b>/</b><span>Overview</span></div>
+        <div class="document-actions">
+          <button id="reading-mode" class="tool-button" type="button" title="Toggle reading mode">◧ <span>Reading mode</span></button>
+          <button id="copy-link" class="tool-button" type="button" title="Copy current document link">⌁ <span>Copy link</span></button>
+        </div>
+      </div>
+      <div id="document-content" class="document-content" aria-live="polite">
+        <div class="document-loading"><span class="loading-orb"></span><p>Opening engineering workspace…</p></div>
+      </div>
+      <div id="document-status" class="document-status">Loading source catalog and wiki notes…</div>
+    </main>
+
+    <aside class="sidebar right-sidebar" aria-label="Document overview">
+      <div class="sidebar-heading"><span>OVERVIEW</span><button id="collapse-right" class="quiet-icon" type="button" aria-label="Collapse overview" title="Collapse overview">›</button></div>
+      <section class="overview-block">
+        <div class="overview-label">DOCUMENT OUTLINE</div>
+        <nav id="document-outline" class="outline-list"><span class="muted-small">No document selected</span></nav>
+      </section>
+      <section class="overview-block">
+        <div class="overview-label">BACKLINKS <span id="backlink-count" class="nav-count">0</span></div>
+        <div id="backlinks" class="related-list"><span class="muted-small">No incoming links</span></div>
+      </section>
+      <section class="overview-block">
+        <div class="overview-label">SOURCE & PROVENANCE</div>
+        <div id="source-overview" class="source-overview"><span class="muted-small">Select a note or source artifact</span></div>
+      </section>
+      <section class="overview-block graph-block">
+        <div class="overview-label">KNOWLEDGE MAP</div>
+        <div id="knowledge-map" class="knowledge-map"><div class="graph-empty">Relationship data will appear here when explicitly defined.</div></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<div id="search-overlay" class="search-overlay" hidden>
+  <div class="search-dialog" role="dialog" aria-modal="true" aria-label="Search knowledge">
+    <div class="search-dialog-input"><span>⌕</span><input id="overlay-search" type="search" placeholder="Search the knowledge base…" autocomplete="off"><kbd>ESC</kbd></div>
+    <div id="search-results" class="search-results"><div class="search-hint">Search notes, repository names and indexed file paths.</div></div>
+    <div class="search-footer"><span>↑ ↓ Navigate</span><span>↵ Open</span><span>ESC Close</span></div>
+  </div>
+</div>
+
+<script>
 let ekhScriptFailure = "";
-window.addEventListener("error", event => { if (event.filename && event.filename.includes("app.js")) ekhScriptFailure = `${event.message} (${event.filename}:${event.lineno})`; });
+window.addEventListener("error", event => { if (event.filename && event.filename.includes("app.js")) ekhScriptFailure = event.message + " (" + event.filename + ":" + event.lineno + ")"; });
 window.setTimeout(() => {
   if (document.documentElement.dataset.ekhAppLoaded !== "true") {
-    for (const selector of ["#repositories", "#files"]) {
-      const node = document.querySelector(selector);
-      if (node) node.innerHTML = '<div class="empty">Application script did not load. '+(ekhScriptFailure || "Check /engineering-knowledge-hub/assets/js/app.js and browser Network errors.")+'</div>';
-    }
+    const node = document.querySelector("#document-content");
+    if (node) node.innerHTML = '<div class="fatal-state">Application script did not load. ' + (ekhScriptFailure || "Check the deployed assets/js/app.js file and browser Network errors.") + '</div>';
   }
-}, 5000);
+}, 7000);
 </script>
-<script src="/engineering-knowledge-hub/assets/js/app.js?v=20261221-9" defer></script></body></html>
+<script src="/engineering-knowledge-hub/assets/js/app.js?v=20261221-10" defer></script>
+</body>
+</html>
