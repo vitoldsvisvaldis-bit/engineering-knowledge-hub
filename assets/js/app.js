@@ -324,6 +324,7 @@ $("#notes-refresh").addEventListener("click",()=>setStatus("Wiki notes are loade
  tabObserver.observe(tabStrip,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
 
 window.addEventListener("load",()=>renderMermaid(document),{once:true});
+document.documentElement.dataset.ekhAppLoaded = "true";
 init();
 
 (function(){
