@@ -169,7 +169,7 @@ try {
   const overviewFileCount = await page.locator("#document-content .repo-list .repo-row[data-open-file-index]").count();
   assert.equal(overviewFileCount, largeRepoCount, "Repository Overview must expose every indexed file, not just the first 160");
   assert.deepEqual(pageErrors, [], "Browser runtime errors: " + pageErrors.join(" | "));
-  process.stdout.write("PASS: three CEA modules, nested redirects, iframe/document scrolling, tab scroll restoration, metadata-only source fallback.\n");
+  process.stdout.write("PASS: three CEA modules, nested redirects, iframe/document scrolling, tab scroll restoration, metadata-only source fallback, and complete repository file visibility.\n");
 } finally {
   await browser.close();
   await new Promise(resolveClose => server.close(resolveClose));
