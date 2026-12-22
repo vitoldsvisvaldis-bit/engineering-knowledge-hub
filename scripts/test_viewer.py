@@ -19,14 +19,18 @@ ALIASES = {
 INTERMEDIATE = "CEA/CEA-CPS/06-TOOLS/CEA-INTELLIGENCE-DASHBOARD/index.html"
 
 
-def read_snapshot(item):
+def snapshot_path(item):
     rel = unquote(item.get("content_url") or "")
     assert rel.startswith("content/") and ".." not in Path(rel).parts, (item.get("path"), rel)
     target = (ROOT / rel).resolve()
     target.relative_to((ROOT / "content").resolve())
     assert target.is_file(), f"Missing generated snapshot: {rel}"
     assert target.stat().st_size <= MAX_BYTES, f"Snapshot exceeds publication limit: {rel}"
-    return target.read_text(encoding="utf-8")
+    return target
+
+
+def read_snapshot(item):
+    return snapshot_path(item).read_text(encoding="utf-8")
 
 
 def redirect_target(source):
@@ -103,7 +107,7 @@ def main():
     for item in files:
         assert item.get("source_url", "").startswith("https://github.com/")
         if item.get("content_available"):
-            read_snapshot(item)
+            snapshot_path(item)
         else:
             assert item.get("content_url") is None
 
