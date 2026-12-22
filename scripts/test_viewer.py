@@ -92,7 +92,7 @@ def main():
     assert "files.map(f=>" in repository_renderer and "files.slice(" not in repository_renderer, "Repository overview must render every indexed file"
     assert "First 80 files" not in app
     assert "Showing first 160 entries" not in app
-    assert 'app.js?v=20261222-03' in index
+    assert 'app.js?v=20261222-04' in index
     assert "python scripts/test_viewer.py" in pages_workflow
 
     formula = next(
