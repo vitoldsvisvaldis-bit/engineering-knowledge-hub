@@ -86,7 +86,13 @@ def main():
     assert 'active.scrollTop=$("#document-content").scrollTop' in app
     assert '$("#document-content").scrollTop=Number(tab.scrollTop||0)' in app
     assert 'window.open(rawFileUrl(f)' not in app, "Metadata-only files must not silently bypass Notebook"
-    assert 'app.js?v=20261222-03' in index
+    tree_renderer = app.split("function renderRepoTree(){", 1)[1].split("function buildSearchIndex()", 1)[0]
+    repository_renderer = app.split("function renderRepository(r){", 1)[1].split("function findNote(", 1)[0]
+    assert "items.map(f=>" in tree_renderer and "items.slice(" not in tree_renderer, "Explorer must render every indexed file"
+    assert "files.map(f=>" in repository_renderer and "files.slice(" not in repository_renderer, "Repository overview must render every indexed file"
+    assert "First 80 files" not in app
+    assert "Showing first 160 entries" not in app
+    assert 'app.js?v=20261222-04' in index
     assert "python scripts/test_viewer.py" in pages_workflow
 
     formula = next(

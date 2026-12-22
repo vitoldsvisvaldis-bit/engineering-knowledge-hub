@@ -154,8 +154,22 @@ try {
     { timeout: 45000 }
   );
 
+  const repoCounts = new Map();
+  for (const item of files) {
+    const key = item.owner + "/" + item.repo;
+    repoCounts.set(key, (repoCounts.get(key) || 0) + 1);
+  }
+  const [largeRepo, largeRepoCount] = [...repoCounts.entries()].sort((a, b) => b[1] - a[1])[0] || [];
+  assert.ok(largeRepo && largeRepoCount > 160, "Fixture must include a repository with more than 160 indexed files");
+  await page.locator('[data-view="repositories"]').click();
+  await page.locator('[data-toggle-repo="' + largeRepo + '"]').click();
+  const treeFileCount = await page.locator('[data-repo-children="' + largeRepo + '"] [data-open-file-index]').count();
+  assert.equal(treeFileCount, largeRepoCount, "Explorer must expose every indexed file, not just the first 80");
+  await page.locator('[data-repo-children="' + largeRepo + '"] [data-open-repo]').click();
+  const overviewFileCount = await page.locator("#document-content .repo-list .repo-row[data-open-file-index]").count();
+  assert.equal(overviewFileCount, largeRepoCount, "Repository Overview must expose every indexed file, not just the first 160");
   assert.deepEqual(pageErrors, [], "Browser runtime errors: " + pageErrors.join(" | "));
-  process.stdout.write("PASS: three CEA modules, nested redirects, iframe/document scrolling, tab scroll restoration, metadata-only source fallback.\n");
+  process.stdout.write("PASS: three CEA modules, nested redirects, iframe/document scrolling, tab scroll restoration, metadata-only source fallback, and complete repository file visibility.\n");
 } finally {
   await browser.close();
   await new Promise(resolveClose => server.close(resolveClose));
