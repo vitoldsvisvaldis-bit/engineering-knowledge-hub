@@ -172,6 +172,8 @@ async function loadHtmlPreview(f){
    if(Number.isFinite(h)&&h>0){
     frame.style.setProperty("height",Math.max(360,Math.min(h,15000))+"px","important");
     frame.style.setProperty("max-height","none","important");
+    const active=byId(state.activeId),pane=$("#document-content");
+    if(active&&pane&&active.type==="file"&&fileId(active.ref)===fileId(f)&&active.scrollTop>0){requestAnimationFrame(()=>{pane.scrollTop=active.scrollTop;});}
    }
   };
   window.addEventListener("message",frame._ekhResizeHandler);
