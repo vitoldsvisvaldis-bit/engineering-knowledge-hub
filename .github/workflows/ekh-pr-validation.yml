@@ -1,0 +1,47 @@
+name: EKH Regression Validation
+
+on:
+  push:
+    branches: [fix/viewer-source-fallback-and-html-redirects-2026-12-22]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ekh-regression-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Rebuild public catalog and source snapshots
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/build_catalog.py
+      - name: Validate JavaScript syntax
+        run: node --check assets/js/app.js
+      - name: Validate workspace and Wiki
+        run: python scripts/validate_workspace.py
+      - name: Validate catalog and snapshot integrity
+        run: python scripts/validate_catalog.py
+      - name: Validate Viewer and formula redirect graph
+        run: python scripts/test_viewer.py
+      - name: Install Playwright
+        run: npm install --prefix /tmp/ekh-playwright --no-save playwright
+      - name: Install Chromium
+        run: /tmp/ekh-playwright/node_modules/.bin/playwright install --with-deps chromium
+      - name: Run browser smoke tests
+        run: node scripts/smoke_viewer.mjs

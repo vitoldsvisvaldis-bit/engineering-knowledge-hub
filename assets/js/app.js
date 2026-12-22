@@ -1,6 +1,7 @@
 document.documentElement.dataset.ekhAppLoaded = "true";
 "use strict";
 const BASE="/engineering-knowledge-hub/";
+const MAX_SNAPSHOT_BYTES=2_000_000;
 const NOTE_PATHS=["wiki/Start-here.md","wiki/Architecture.md","wiki/Research-workflow.md","wiki/Private-vault.md"];
 const state={notes:[],repositories:[],files:[],relationships:[],tabs:[],activeId:null,activeDocument:null,searchItems:[],searchIndex:0,searchMatches:[],readingMode:false};
 const $=s=>document.querySelector(s);
@@ -53,34 +54,164 @@ function rawFileUrl(f){
  const path=String(f.path||"").split("/").map(encodeURIComponent).join("/");
  return "https://raw.githubusercontent.com/"+encodeURIComponent(f.owner)+"/"+encodeURIComponent(f.repo)+"/"+encodeURIComponent(f.source_commit)+"/"+path;
 }
+function snapshotUrl(file){
+ if(!file||!file.content_available||!file.content_url)return null;
+ try{
+  const root=new URL(BASE,location.origin),url=new URL(String(file.content_url).replace(/^\/+/,""),root),contentRoot=new URL("content/",root);
+  if(url.origin!==root.origin||!url.pathname.startsWith(contentRoot.pathname)||url.search||url.hash)return null;
+  return url;
+ }catch(_){return null;}
+}
+function contentUrl(file){
+ const snapshot=snapshotUrl(file);
+ if(snapshot)return snapshot;
+ try{return new URL(rawFileUrl(file));}catch(_){return null;}
+}
+function sourceUrlForRedirect(target,file){
+ const url=target instanceof URL?new URL(target.href):new URL(target);
+ if(url.username||url.password||url.search)throw new Error("Redirect contains credentials or query parameters");
+ const root=new URL(BASE,location.origin),contentRoot=new URL("content/",root);
+ if(url.origin===root.origin&&url.pathname.startsWith(contentRoot.pathname)){
+  const relative=url.pathname.slice(contentRoot.pathname.length);
+  const parts=relative.split("/").map(part=>decodeURIComponent(part));
+  if(parts.length<4||parts[0]!==String(file.owner)||parts[1]!==String(file.repo)||parts[2]!==String(file.source_commit))throw new Error("Redirect leaves the indexed source repository or commit");
+  const sourcePath=parts.slice(3).join("/");
+  if(!sourcePath||parts.slice(3).some(part=>!part||part==="."||part===".."))throw new Error("Redirect resolves to an invalid source path");
+  const indexed=state.files.find(item=>item.owner===file.owner&&item.repo===file.repo&&item.path===sourcePath);
+  const snapshot=indexed?snapshotUrl(indexed):null;
+  const resolved=snapshot||new URL(rawFileUrl({...file,path:sourcePath}));
+  resolved.hash=url.hash;
+  return resolved;
+ }
+ const upstreamRoot=new URL("https://raw.githubusercontent.com/"+encodeURIComponent(file.owner)+"/"+encodeURIComponent(file.repo)+"/"+encodeURIComponent(file.source_commit)+"/");
+ if(url.origin===upstreamRoot.origin&&url.pathname.startsWith(upstreamRoot.pathname))return url;
+ throw new Error("Redirect is outside the same public repository and pinned commit");
+}
+function isActiveFile(file){return !!(state.activeDocument&&state.activeDocument.type==="file"&&state.activeDocument.item&&fileId(state.activeDocument.item)===fileId(file));}
+function setFileStatus(file,message){if(isActiveFile(file))setStatus(message);}
+function sourceLink(file){return '<a href="'+esc(rawFileUrl(file))+'" target="_blank" rel="noopener noreferrer">Open upstream source ↗</a>';}
 function renderFile(f){
- const ext=String(f.extension||"").toLowerCase(),url=f.content_url?new URL(f.content_url,document.baseURI).toString():"";
- const isHtml=(ext==="html"||ext==="htm")&&!!f.content_available&&!!url;
- let body=isHtml?'<div class="html-preview-tools"><div class="html-mode-switch" role="group" aria-label="HTML view"><button class="html-mode active" type="button" data-html-mode="preview">Preview</button><button class="html-mode" type="button" data-html-mode="source">Source</button></div><span class="html-preview-state" id="html-preview-state">Loading page…</span></div><iframe id="html-preview-frame" class="viewer-frame html-preview-frame" sandbox="allow-scripts allow-forms allow-popups" title="Rendered page: '+esc(f.path)+'"></iframe><pre id="html-source-panel" class="html-source-panel" hidden><code id="html-source-code">Loading HTML source…</code></pre>':!f.content_available||!url?'<div class="empty-state">This file is indexed but no public in-page snapshot is available.</div>':["png","jpg","jpeg","gif","webp","avif"].includes(ext)?'<img src="'+esc(url)+'" alt="'+esc(f.path)+'">':ext==="pdf"?'<iframe class="viewer-frame" src="'+esc(url)+'" title="'+esc(f.path)+'"></iframe>':'<pre id="source-file-content"><code>Loading source content…</code></pre>';
- return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">'+esc(f.category)+'</span><span>·</span><span>Commit-pinned source artifact</span></div><h1>'+esc(f.path.split("/").pop())+'</h1><p class="doc-description">'+esc(f.path)+'</p><div class="doc-meta"><span class="meta-chip">'+esc(f.owner+"/"+f.repo)+'</span><span class="meta-chip">'+esc(ext||"no extension")+'</span><span class="meta-chip">'+esc(bytes(f.size_bytes))+'</span></div>'+body+'<div class="doc-footer">Read-only snapshot · upstream Git repository remains authoritative.</div></article>';
+ const ext=String(f.extension||"").toLowerCase(),resolved=contentUrl(f),url=resolved?resolved.href:"";
+ const isHtml=(ext==="html"||ext==="htm")&&!!url;
+ const textExtensions=["md","mdx","markdown","txt","rst","adoc","csv","tsv","json","jsonl","yaml","yml","toml","xml","ini","conf","css","js","mjs","ts","tsx","jsx","py","c","h","cpp","hpp","rs","go","ino","sol","sh","bat","scad","obj","mtl"];
+ const isImage=["png","jpg","jpeg","gif","webp","avif"].includes(ext);
+ let body=!url?'<div class="empty-state">A pinned upstream source URL could not be constructed.</div>':
+  isHtml?'<div class="html-preview-tools"><div class="html-mode-switch" role="group" aria-label="HTML view"><button class="html-mode active" type="button" data-html-mode="preview">Preview</button><button class="html-mode" type="button" data-html-mode="source">Source</button></div><span class="html-preview-state" id="html-preview-state">Loading page…</span></div><iframe id="html-preview-frame" class="viewer-frame html-preview-frame" sandbox="allow-scripts allow-forms allow-popups" title="Rendered page: '+esc(f.path)+'"></iframe><pre id="html-source-panel" class="html-source-panel" hidden><code id="html-source-code">Loading HTML source…</code></pre>':
+  ext==="svg"?'<div class="svg-preview-stage"><img src="'+esc(url)+'" alt="'+esc(f.path)+'"></div><details class="source-details"><summary>SVG source</summary><pre><code id="source-file-content">Loading SVG source…</code></pre></details>':
+  isImage?'<img src="'+esc(url)+'" alt="'+esc(f.path)+'">':
+  ext==="pdf"?'<iframe class="viewer-frame" src="'+esc(url)+'" title="'+esc(f.path)+'"></iframe>':
+  textExtensions.includes(ext)?'<pre id="source-file-content"><code>Loading source content…</code></pre>':
+  '<div class="empty-state">Inline preview is not available for this file type. Use the authoritative repository source link below.</div>';
+ return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">'+esc(f.category)+'</span><span>·</span><span>Commit-pinned source artifact</span></div><h1>'+esc(f.path.split("/").pop())+'</h1><p class="doc-description">'+esc(f.path)+'</p><div class="doc-meta"><span class="meta-chip">'+esc(f.owner+"/"+f.repo)+'</span><span class="meta-chip">'+esc(ext||"no extension")+'</span><span class="meta-chip">'+esc(bytes(f.size_bytes))+'</span><span class="meta-chip">'+(snapshotUrl(f)?"Published snapshot":"On-demand source")+'</span></div>'+body+'<div class="doc-footer">Read-only content · upstream Git repository remains authoritative. '+sourceLink(f)+'</div></article>';
+}
+function htmlRedirectTarget(source){
+ const meta=source.match(/<meta\b[^>]*http-equiv\s*=\s*["']?refresh["']?[^>]*content\s*=\s*["'][^"']*?url\s*=\s*([^;"']+)/i);
+ if(meta)return meta[1].trim();
+ const script=source.match(/\blocation\.replace\(\s*["']([^"']+)["']\s*\)/i);
+ return script?script[1].trim():null;
+}
+function normalizeHtmlPreviewSource(source){
+ const html=source.match(/<html\b[^>]*>/i),lower=source.toLowerCase(),close=lower.indexOf("</style>");
+ const style=lower.indexOf("<style");
+ if(!html||close<=html.index||style>=0&&style<close)return {html:source,repaired:false};
+ const start=html.index+html[0].length,prefix=source.slice(start,close);
+ const meta=[...prefix.matchAll(/<meta\b[^>]*>/gi)].map(x=>x[0]).join("");
+ const title=(prefix.match(/<title\b[^>]*>[\s\S]*?<\/title>/i)||[])[0]||"";
+ const css=prefix.replace(/<meta\b[^>]*>/gi,"").replace(/<title\b[^>]*>[\s\S]*?<\/title>/gi,"").trim();
+ const head="<head>"+meta+title+"<style>"+css+"</style></head>";
+ return {html:source.slice(0,start)+head+source.slice(close+8),repaired:true};
 }
 async function loadHtmlPreview(f){
  const frame=$("#html-preview-frame"),code=$("#html-source-code"),stateNode=$("#html-preview-state");
  if(!frame||!code)return;
  try{
-  const base=new URL(f.content_url,document.baseURI).toString(),r=await fetch(base,{cache:"force-cache"});
-  if(!r.ok)throw new Error("HTTP "+r.status);
-  let source=await r.text();
-  if(source.length>2_000_000)throw new Error("HTML exceeds 2 MB preview limit");
-  code.textContent=source;
-  const baseTag='<base href="'+base.replace(/"/g,"%22").replace(/[^\x20-\x7E]/g,c=>encodeURIComponent(c))+'">';
-  if(/<head(?:\s[^>]*)?>/i.test(source))source=source.replace(/<head(?:\s[^>]*)?>/i,m=>m+baseTag);
-  else source=baseTag+source;
-  frame.srcdoc=source;
-  if(stateNode)stateNode.textContent="Preview ready · isolated";
- }catch(e){if(stateNode)stateNode.textContent="Preview unavailable: "+e.message;code.textContent="Unable to load HTML source: "+e.message;}
+  const resolved=contentUrl(f);
+  if(!resolved)throw new Error("No valid source URL is available");
+  if(Number(f.size_bytes||0)>MAX_SNAPSHOT_BYTES)throw new Error("HTML exceeds the 2 MB preview limit");
+  const fetchHtml=async url=>{
+   const response=await fetch(url,{mode:"cors",credentials:"omit",cache:"no-store"});
+   if(!response.ok)throw new Error("HTTP "+response.status+" while loading "+new URL(url).pathname.split("/").pop());
+   const text=await response.text();
+   if(new Blob([text]).size>MAX_SNAPSHOT_BYTES)throw new Error("HTML exceeds the 2 MB preview limit");
+   return text;
+  };
+  let previewUrl=resolved,previewSource=await fetchHtml(resolved.href),redirected=false;
+  if(!frame.isConnected||!code.isConnected)return;
+  code.textContent=previewSource;
+  const visited=new Set([previewUrl.origin+previewUrl.pathname]);
+  for(let depth=0;depth<5;depth++){
+   const redirect=htmlRedirectTarget(previewSource);
+   if(!redirect)break;
+   if(depth===4)throw new Error("HTML redirect chain exceeds five documents");
+   const next=sourceUrlForRedirect(new URL(redirect,previewUrl.href),f);
+   const key=next.origin+next.pathname;
+   if(visited.has(key))throw new Error("Circular HTML redirect detected");
+   visited.add(key);
+   previewUrl=next;
+   previewSource=await fetchHtml(previewUrl.href);
+   redirected=true;
+   if(!frame.isConnected||!code.isConnected)return;
+  }
+  if(htmlRedirectTarget(previewSource))throw new Error("HTML redirect chain was not fully resolved");
+  const normalized=normalizeHtmlPreviewSource(previewSource);
+  previewSource=normalized.html;
+  const baseTag='<base href="'+previewUrl.href.replace(/"/g,"%22").replace(/[^\x20-\x7E]/g,c=>encodeURIComponent(c))+'">';
+  if(/<head(?:\s[^>]*)?>/i.test(previewSource))previewSource=previewSource.replace(/<head(?:\s[^>]*)?>/i,m=>m+baseTag);
+  else previewSource=baseTag+previewSource;
+  const resizeScript='<script>(()=>{const report=()=>{const h=Math.min(Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0),15000);parent.postMessage({type:"ekh-preview-height",height:h},"*");};const ro=new ResizeObserver(report);ro.observe(document.documentElement);if(document.body)ro.observe(document.body);const mo=new MutationObserver(()=>requestAnimationFrame(report));mo.observe(document.documentElement,{attributes:true,childList:true,subtree:true,characterData:true});window.addEventListener("load",report);window.addEventListener("resize",report);requestAnimationFrame(report);setTimeout(report,250);setTimeout(report,900);})();</scr'+'ipt>';
+  const widgetName=String(f.path||"").split("/").pop();
+  const initialModule=widgetName==="widget_ddf92369-f8a3-43c7-8e5b-8f9096c6ecb3.html"?"lighting":widgetName==="widget_f6456780-e6ab-4678-af2f-4ae0afdb8312.html"?"climate":null;
+  const moduleScript=initialModule?'<script>window.addEventListener("load",()=>{const tab=document.querySelector(\'[data-open-module="'+initialModule+'"]\');if(tab)tab.click();});</scr'+'ipt>':"";
+  const lower=previewSource.toLowerCase(),bodyEnd=lower.lastIndexOf("</body>");
+  if(bodyEnd>=0)previewSource=previewSource.slice(0,bodyEnd)+resizeScript+moduleScript+previewSource.slice(bodyEnd);
+  else previewSource+=resizeScript+moduleScript;
+  if(frame._ekhResizeHandler)window.removeEventListener("message",frame._ekhResizeHandler);
+  frame._ekhResizeHandler=e=>{
+   if(e.source!==frame.contentWindow||!e.data||e.data.type!=="ekh-preview-height")return;
+   const h=Number(e.data.height);
+   if(Number.isFinite(h)&&h>0){
+    frame.style.setProperty("height",Math.max(360,Math.min(h,15000))+"px","important");
+    frame.style.setProperty("max-height","none","important");
+    const active=byId(state.activeId),pane=$("#document-content");
+    if(active&&pane&&active.type==="file"&&fileId(active.ref)===fileId(f)&&active.scrollTop>0){requestAnimationFrame(()=>{pane.scrollTop=active.scrollTop;});}
+   }
+  };
+  window.addEventListener("message",frame._ekhResizeHandler);
+  frame.srcdoc=previewSource;
+  const notes=[redirected?"redirect chain resolved":null,normalized.repaired?"malformed head/style wrapper repaired for preview":null].filter(Boolean);
+  if(stateNode)stateNode.textContent="Preview ready · isolated"+(notes.length?" · "+notes.join(" · "):"");
+  setFileStatus(f,(snapshotUrl(f)?"Snapshot":"Upstream source")+" loaded · "+bytes(new Blob([previewSource]).size)+(redirected?" · redirect chain resolved":"")+(normalized.repaired?" · HTML wrapper repaired":""));
+ }catch(e){
+  if(frame.isConnected&&stateNode)stateNode.innerHTML='Preview unavailable: '+esc(e.message)+' · '+sourceLink(f);
+  if(code.isConnected)code.textContent="Unable to load HTML source: "+e.message;
+  setFileStatus(f,"HTML preview failed · "+e.message);
+ }
 }
-
 async function loadFileBody(f){
- if(!f.content_available||!f.content_url||f.size_bytes>1500000||["png","jpg","jpeg","gif","webp","avif","pdf"].includes(String(f.extension||"").toLowerCase()))return;
- const target=$("#source-file-content");if(!target)return;
- try{const r=await fetch(new URL(f.content_url,document.baseURI),{cache:"force-cache"});if(!r.ok)throw new Error("HTTP "+r.status);const s=await r.text();const ext=String(f.extension||"").toLowerCase();if(["md","mdx","markdown"].includes(ext))target.parentElement.outerHTML='<div class="document markdown-source">'+renderMarkdown(s)+'</div>';else target.textContent=s;}
- catch(e){target.textContent="Unable to load snapshot: "+e.message;}
+ const ext=String(f.extension||"").toLowerCase();
+ if(["png","jpg","jpeg","gif","webp","avif","pdf","html","htm"].includes(ext))return;
+ const target=$("#source-file-content");
+ if(!target||!target.isConnected)return;
+ const textExtensions=["svg","md","mdx","markdown","txt","rst","adoc","csv","tsv","json","jsonl","yaml","yml","toml","xml","ini","conf","css","js","mjs","ts","tsx","jsx","py","c","h","cpp","hpp","rs","go","ino","sol","sh","bat","scad","obj","mtl"];
+ if(!textExtensions.includes(ext))return;
+ const resolved=contentUrl(f);
+ if(!resolved){target.outerHTML='<div class="snapshot-error">No valid source URL is available. '+sourceLink(f)+'</div>';return;}
+ if(Number(f.size_bytes||0)>MAX_SNAPSHOT_BYTES){target.outerHTML='<div class="snapshot-error">File exceeds the 2 MB inline-viewer limit. '+sourceLink(f)+'</div>';setFileStatus(f,"Inline view limit · open upstream source");return;}
+ try{
+  const r=await fetch(resolved.href,{mode:"cors",credentials:"omit",cache:"no-store"});
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  const source=await r.text();
+  if(new Blob([source]).size>MAX_SNAPSHOT_BYTES)throw new Error("Downloaded content exceeds the 2 MB inline-viewer limit");
+  if(!target.isConnected)return;
+  if(["md","mdx","markdown"].includes(ext)){
+   target.parentElement.outerHTML='<div class="document markdown-source">'+renderMarkdown(source)+'</div>';
+   if(isActiveFile(f))renderContext(state.activeDocument);
+  }else target.textContent=source;
+  setFileStatus(f,(snapshotUrl(f)?"Snapshot":"Upstream source")+" loaded · "+bytes(new Blob([source]).size)+" · source commit "+String(f.source_commit||"").slice(0,12));
+ }catch(e){
+  if(target.isConnected)target.outerHTML='<div class="snapshot-error">Source unavailable: '+esc(e.message)+' · '+sourceLink(f)+'</div>';
+  setFileStatus(f,"Source load failed · "+e.message);
+ }
 }
 function renderHome(){
  const cards=state.notes.map(n=>'<button class="home-card" type="button" data-open-note="'+esc(n.path)+'"><span class="card-kicker">WIKI NOTE</span><h3>'+esc(noteTitle(n))+'</h3><p>'+esc(n.path)+'</p></button>').join("");
@@ -106,7 +237,7 @@ function openTarget(target){
  if(v.startsWith("file:")){const k=v.slice(5),f=state.files.find(x=>x.owner+"/"+x.repo+"/"+x.path===k);if(f)openFile(f);else setStatus("File not in public index: "+k);return;}
  const n=findNote(v);if(n)openNote(n);else setStatus("Unresolved wiki link: "+v);
 }
-function createTab(id,title,type,ref){let t=state.tabs.find(x=>x.id===id);if(!t){t={id,title,type,ref};state.tabs.push(t);}state.activeId=id;return t;}
+function createTab(id,title,type,ref){const pane=$("#document-content"),current=byId(state.activeId);if(current&&pane)current.scrollTop=pane.scrollTop;let t=state.tabs.find(x=>x.id===id);if(!t){t={id,title,type,ref,scrollTop:0};state.tabs.push(t);}state.activeId=id;return t;}
 function sourceField(label,value){return '<div class="source-field"><span>'+esc(label)+'</span><strong>'+esc(value||"Not recorded")+'</strong></div>';}
 function backlinksFor(d){
  if(!d||d.type!=="note")return [];
@@ -137,7 +268,7 @@ function activateDocument(tab,html,d,status){
  if(tab.type==="file"){const f=tab.ref;$("#breadcrumbs").innerHTML="<span>Source</span><b>/</b><span>"+esc(f.owner+"/"+f.repo)+"</span><b>/</b><span>"+esc(f.path)+"</span>";}
  else if(tab.type==="repository"){const r=tab.ref;$("#breadcrumbs").innerHTML="<span>Repositories</span><b>/</b><span>"+esc(r.owner)+"</span><b>/</b><span>"+esc(r.name)+"</span>";}
  else $("#breadcrumbs").innerHTML="<span>Workspace</span><b>/</b><span>"+esc(tab.type==="note"?"Wiki":tab.type==="view"?"Workspace":"Source")+"</span><b>/</b><span>"+esc(tab.title)+"</span>";
- setStatus(status||"Ready");renderTabs();renderContext(d);$("#document-content").scrollTop=0;
+ setStatus(status||"Ready");renderTabs();renderContext(d);$("#document-content").scrollTop=Number(tab.scrollTop||0);
 }
 function renderTabs(){
  const label=t=>{if(t.type==="file")return {icon:"▧",sub:t.ref.repo+" · "+t.ref.owner,full:t.ref.path};if(t.type==="repository")return {icon:"◫",sub:t.ref.owner,full:t.ref.owner+"/"+t.ref.name};if(t.type==="note")return {icon:"▤",sub:"WIKI",full:t.ref};return {icon:"⌂",sub:"WORKSPACE",full:t.title};};
@@ -210,6 +341,7 @@ document.addEventListener("click",event=>{
  const c=t.closest("[data-close-tab]");if(c){event.stopPropagation();closeTab(c.dataset.closeTab);return;}
  const tab=t.closest("[data-activate-tab]");if(tab){activateTab(tab.dataset.activateTab);return;}
 });
+$("#document-content").addEventListener("scroll",()=>{const active=byId(state.activeId);if(active)active.scrollTop=$("#document-content").scrollTop;},{passive:true});
 $("#global-search").addEventListener("focus",openSearch);
 $("#global-search").addEventListener("keydown",e=>{if(e.key==="Enter"){openSearch();openSearchResult(0);}});
 $("#overlay-search").addEventListener("input",e=>renderSearchResults(e.target.value));

@@ -35,6 +35,8 @@ jobs:
         run: python scripts/validate_workspace.py
       - name: Validate catalogs
         run: python scripts/validate_catalog.py
+      - name: Validate Viewer and formula redirect graph
+        run: python scripts/test_viewer.py
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
