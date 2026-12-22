@@ -28,6 +28,9 @@ def main():
     seen=set(); content_count=0
     allowed_extensions={str(x).lower().lstrip(".") for x in registry["policy"].get("content_allowlisted_extensions",[])}
     assert allowed_extensions, "Publication policy has no content extension allowlist"
+    max_content_bytes=registry["policy"].get("content_max_file_bytes",2_000_000)
+    source_config={(x["owner"],x["repo"]):x for x in registry["sources"]}
+    denied_parts={".env",".git","secrets","secret","credentials","credential","private","tokens"}
     for item in records:
         key=(item.get("owner"),item.get("repo"))
         assert key in sources and item.get("path") and item.get("source_url")
@@ -36,12 +39,19 @@ def main():
         assert item["source_commit"]==indexed[key]["commit_sha"]
         assert item["source_url"].startswith("https://github.com/")
         unique=(key[0],key[1],item["path"]); assert unique not in seen; seen.add(unique)
+        path_parts=item["path"].split("/")
         ext=str(item.get("extension") or "").lower()
-        snapshot_path_allowed = not any(part.startswith(".") for part in item["path"].split("/"))
-        if not snapshot_path_allowed:
-            assert item.get("content_available") is False and item.get("content_url") is None, f"Hidden path must remain metadata-only: {item['path']}"
-        if ext in allowed_extensions and snapshot_path_allowed and item.get("size_bytes",0) <= registry["policy"]["content_max_file_bytes"]:
-            assert item.get("content_available") is True, f"Allowlisted file has no content snapshot: {item['owner']}/{item['repo']}/{item['path']}"
+        source=source_config[key]
+        prefixes=source.get("snapshot_path_prefixes")
+        exact_paths=set(source.get("snapshot_exact_paths",[]))
+        in_snapshot_scope=prefixes is None or item["path"] in exact_paths or any(item["path"].startswith(prefix) for prefix in prefixes)
+        safe_path=not any(part.startswith(".") or part.lower() in denied_parts for part in path_parts)
+        within_size=item.get("size_bytes") is not None and item["size_bytes"] <= max_content_bytes
+        snapshot_expected=in_snapshot_scope and safe_path and ext in allowed_extensions and within_size
+        if snapshot_expected:
+            assert item.get("content_available") is True, f"Expected content snapshot is missing: {item['owner']}/{item['repo']}/{item['path']}"
+        else:
+            assert item.get("content_available") is False and item.get("content_url") is None, f"Out-of-policy file must remain metadata-only: {item['owner']}/{item['repo']}/{item['path']}"
         if item.get("content_available"):
             rel=item.get("content_url","").lstrip("/")
             assert rel.startswith("content/") and ".." not in Path(rel).parts
