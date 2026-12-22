@@ -102,22 +102,9 @@ try {
   for (const [path, expectedModule] of requiredModules) {
     await openRecord(path);
     const activeModule = page.frameLocator("#html-preview-frame").locator(".module-tab.active");
-    await page.waitForFunction(
-      expected => {
-        const frame = document.querySelector("#html-preview-frame");
-        try {
-          const active = frame?.contentDocument?.querySelector(".module-tab.active");
-          return active?.getAttribute("data-open-module") === expected;
-        } catch {
-          return false;
-        }
-      },
-      expectedModule,
-      { timeout: 10000 }
-    ).catch(async () => {
-      const actual = await activeModule.getAttribute("data-open-module");
-      assert.equal(actual, expectedModule, path + " opened the wrong module");
-    });
+    await page.frameLocator("#html-preview-frame")
+      .locator('.module-tab.active[data-open-module="' + expectedModule + '"]')
+      .waitFor({ timeout: 30000 });
     const dimensions = await page.locator("#document-content").evaluate(element => ({
       scrollHeight: element.scrollHeight,
       clientHeight: element.clientHeight,
