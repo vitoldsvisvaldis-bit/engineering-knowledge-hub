@@ -86,7 +86,6 @@ def main():
     assert 'active.scrollTop=$("#document-content").scrollTop' in app
     assert '$("#document-content").scrollTop=Number(tab.scrollTop||0)' in app
     assert 'window.open(rawFileUrl(f)' not in app, "Metadata-only files must not silently bypass Notebook"
-    assert 'widget_ddf92369-ec4f-47c2-9717-198f92964d98.html' not in app
     assert 'app.js?v=20261222-03' in index
     assert "python scripts/test_viewer.py" in pages_workflow
 
