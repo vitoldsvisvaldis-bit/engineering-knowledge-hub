@@ -75,7 +75,7 @@ function recordIndex(path) {
 async function openRecord(path) {
   const index = recordIndex(path);
   await page.locator('[data-view="files"]').click();
-  const button = page.locator('[data-open-file-index="' + index + '"]');
+  const button = page.locator('#document-content .repo-row[data-open-file-index="' + index + '"]');
   await button.waitFor({ timeout: 15000 });
   await button.click();
   await page.waitForFunction(
@@ -147,7 +147,7 @@ try {
   assert.ok(fallback, "No metadata-only text file available for the source fallback test");
   await page.locator('[data-view="files"]').click();
   const fallbackIndex = files.indexOf(fallback);
-  await page.locator('[data-open-file-index="' + fallbackIndex + '"]').click();
+  await page.locator('#document-content .repo-row[data-open-file-index="' + fallbackIndex + '"]').click();
   await page.waitForFunction(
     () => document.querySelector("#document-status")?.textContent.includes("Upstream source loaded"),
     null,
