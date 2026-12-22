@@ -49,11 +49,33 @@ function renderMarkdown(source){
 }
 function bytes(n){if(n==null)return "size n/a";if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";return (n/1048576).toFixed(2)+" MB";}
 function renderNote(n){return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">WIKI NOTE</span><span>·</span><span>Hub-managed Markdown</span></div><h1>'+esc(noteTitle(n))+'</h1><div class="doc-meta"><span class="meta-chip">Markdown</span><span class="meta-chip">'+esc(n.path)+'</span><span class="meta-chip">Versioned in EKH</span></div>'+renderMarkdown(n.content)+'<div class="doc-footer">Wiki page · '+esc(n.path)+' · Versioned in the EKH repository</div></article>';}
+function rawFileUrl(f){
+ const path=String(f.path||"").split("/").map(encodeURIComponent).join("/");
+ return "https://raw.githubusercontent.com/"+encodeURIComponent(f.owner)+"/"+encodeURIComponent(f.repo)+"/"+encodeURIComponent(f.source_commit)+"/"+path;
+}
 function renderFile(f){
  const ext=String(f.extension||"").toLowerCase(),url=f.content_url?new URL(f.content_url,document.baseURI).toString():"";
- let body=!f.content_available||!url?'<div class="empty-state">This file is indexed but no public in-page snapshot is available. Use the source link to inspect the authoritative version.</div>':["png","jpg","jpeg","gif","webp","avif"].includes(ext)?'<img src="'+esc(url)+'" alt="'+esc(f.path)+'">':ext==="pdf"?'<iframe class="viewer-frame" src="'+esc(url)+'" title="'+esc(f.path)+'"></iframe>':'<pre id="source-file-content"><code>Loading source content…</code></pre>';
+ const isHtml=(ext==="html"||ext==="htm")&&!!f.content_available&&!!url;
+ let body=isHtml?'<div class="html-preview-tools"><div class="html-mode-switch" role="group" aria-label="HTML view"><button class="html-mode active" type="button" data-html-mode="preview">Preview</button><button class="html-mode" type="button" data-html-mode="source">Source</button></div><span class="html-preview-state" id="html-preview-state">Loading page…</span></div><iframe id="html-preview-frame" class="viewer-frame html-preview-frame" sandbox="allow-scripts allow-forms allow-popups" title="Rendered page: '+esc(f.path)+'"></iframe><pre id="html-source-panel" class="html-source-panel" hidden><code id="html-source-code">Loading HTML source…</code></pre>':!f.content_available||!url?'<div class="empty-state">This file is indexed but no public in-page snapshot is available.</div>':["png","jpg","jpeg","gif","webp","avif"].includes(ext)?'<img src="'+esc(url)+'" alt="'+esc(f.path)+'">':ext==="pdf"?'<iframe class="viewer-frame" src="'+esc(url)+'" title="'+esc(f.path)+'"></iframe>':'<pre id="source-file-content"><code>Loading source content…</code></pre>';
  return '<article class="document"><div class="doc-eyebrow"><span class="doc-kind">'+esc(f.category)+'</span><span>·</span><span>Commit-pinned source artifact</span></div><h1>'+esc(f.path.split("/").pop())+'</h1><p class="doc-description">'+esc(f.path)+'</p><div class="doc-meta"><span class="meta-chip">'+esc(f.owner+"/"+f.repo)+'</span><span class="meta-chip">'+esc(ext||"no extension")+'</span><span class="meta-chip">'+esc(bytes(f.size_bytes))+'</span></div>'+body+'<div class="doc-footer">Read-only snapshot · upstream Git repository remains authoritative.</div></article>';
 }
+async function loadHtmlPreview(f){
+ const frame=$("#html-preview-frame"),code=$("#html-source-code"),stateNode=$("#html-preview-state");
+ if(!frame||!code)return;
+ try{
+  const base=new URL(f.content_url,document.baseURI).toString(),r=await fetch(base,{cache:"force-cache"});
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  let source=await r.text();
+  if(source.length>2_000_000)throw new Error("HTML exceeds 2 MB preview limit");
+  code.textContent=source;
+  const baseTag='<base href="'+base.replace(/"/g,"%22").replace(/[^\x20-\x7E]/g,c=>encodeURIComponent(c))+'">';
+  if(/<head(?:\s[^>]*)?>/i.test(source))source=source.replace(/<head(?:\s[^>]*)?>/i,m=>m+baseTag);
+  else source=baseTag+source;
+  frame.srcdoc=source;
+  if(stateNode)stateNode.textContent="Preview ready · isolated";
+ }catch(e){if(stateNode)stateNode.textContent="Preview unavailable: "+e.message;code.textContent="Unable to load HTML source: "+e.message;}
+}
+
 async function loadFileBody(f){
  if(!f.content_available||!f.content_url||f.size_bytes>1500000||["png","jpg","jpeg","gif","webp","avif","pdf"].includes(String(f.extension||"").toLowerCase()))return;
  const target=$("#source-file-content");if(!target)return;
@@ -112,19 +134,26 @@ function renderContext(d){
 }
 function activateDocument(tab,html,d,status){
  state.activeId=tab.id;state.activeDocument=d;$("#document-content").innerHTML=html;
- $("#breadcrumbs").innerHTML="<span>Workspace</span><b>/</b><span>"+esc(tab.type==="note"?"Wiki":tab.type==="file"?"Source":tab.type==="repository"?"Repositories":"Workspace")+"</span><b>/</b><span>"+esc(tab.title)+"</span>";
+ if(tab.type==="file"){const f=tab.ref;$("#breadcrumbs").innerHTML="<span>Source</span><b>/</b><span>"+esc(f.owner+"/"+f.repo)+"</span><b>/</b><span>"+esc(f.path)+"</span>";}
+ else if(tab.type==="repository"){const r=tab.ref;$("#breadcrumbs").innerHTML="<span>Repositories</span><b>/</b><span>"+esc(r.owner)+"</span><b>/</b><span>"+esc(r.name)+"</span>";}
+ else $("#breadcrumbs").innerHTML="<span>Workspace</span><b>/</b><span>"+esc(tab.type==="note"?"Wiki":tab.type==="view"?"Workspace":"Source")+"</span><b>/</b><span>"+esc(tab.title)+"</span>";
  setStatus(status||"Ready");renderTabs();renderContext(d);$("#document-content").scrollTop=0;
 }
 function renderTabs(){
- $("#tab-strip").innerHTML=state.tabs.map(t=>'<button class="tab '+(t.id===state.activeId?"active":"")+'" role="tab" aria-selected="'+(t.id===state.activeId)+'" type="button" data-activate-tab="'+esc(t.id)+'" title="'+esc(t.title)+'">'+esc(t.title)+'<span class="tab-close" data-close-tab="'+esc(t.id)+'" aria-label="Close tab">×</span></button>').join("");
+ const label=t=>{if(t.type==="file")return {icon:"▧",sub:t.ref.repo+" · "+t.ref.owner,full:t.ref.path};if(t.type==="repository")return {icon:"◫",sub:t.ref.owner,full:t.ref.owner+"/"+t.ref.name};if(t.type==="note")return {icon:"▤",sub:"WIKI",full:t.ref};return {icon:"⌂",sub:"WORKSPACE",full:t.title};};
+ $("#tab-strip").innerHTML=state.tabs.map(t=>{const m=label(t);return '<div class="tab '+(t.id===state.activeId?"active":"")+'" role="presentation"><button class="tab-label" role="tab" aria-selected="'+(t.id===state.activeId)+'" type="button" data-activate-tab="'+esc(t.id)+'" title="'+esc(m.full)+'"><span class="tab-icon" aria-hidden="true">'+m.icon+'</span><span class="tab-copy"><span class="tab-title">'+esc(t.title)+'</span><span class="tab-subtitle">'+esc(m.sub)+'</span></span></button><button class="tab-close" type="button" data-close-tab="'+esc(t.id)+'" aria-label="Close '+esc(m.full)+'" title="Close tab">×</button></div>';}).join("");
 }
-function openNote(n){const t=createTab(noteId(n),noteTitle(n),"note",n.path);activateDocument(t,renderNote(n),{type:"note",note:n},"Wiki note · Hub-managed Markdown");try{history.replaceState(null,"",BASE+"#"+encodeURIComponent(n.path));}catch(_){}document.querySelector(".workspace").classList.remove("mobile-nav-open","mobile-overview-open");}
-function openFile(f){const t=createTab(fileId(f),f.path.split("/").pop(),"file",f);activateDocument(t,renderFile(f),{type:"file",item:f},"Read-only snapshot · source commit "+String(f.source_commit||"").slice(0,12));loadFileBody(f);}
-function openRepository(r){const t=createTab(repoId(r),r.name,"repository",r);activateDocument(t,renderRepository(r),{type:"repository",repo:r},"Verified-public repository · "+r.owner+"/"+r.name);}
+function openNote(n){const t=createTab(noteId(n),noteTitle(n),"note",n.path);activateDocument(t,renderNote(n),{type:"note",note:n},"Wiki note · Hub-managed Markdown");try{history.replaceState(null,"",BASE+"#"+encodeURIComponent(n.path));}catch(_){}closeMobilePanels();}
+function openFile(f){const t=createTab(fileId(f),f.path.split("/").pop(),"file",f);activateDocument(t,renderFile(f),{type:"file",item:f},"Read-only snapshot · source commit "+String(f.source_commit||"").slice(0,12));if(["html","htm"].includes(String(f.extension||"").toLowerCase()))loadHtmlPreview(f);else loadFileBody(f);closeMobilePanels();}
+function openRepository(r){const t=createTab(repoId(r),r.name,"repository",r);activateDocument(t,renderRepository(r),{type:"repository",repo:r},"Verified-public repository · "+r.owner+"/"+r.name);closeMobilePanels();}
+function renderPrivateVault(){
+ return '<article class="document private-vault-page"><div class="doc-eyebrow"><span class="doc-kind">AUTHENTICATED WORKSPACE</span><span>·</span><span>Private sources</span></div><h1>Private Vault</h1><p class="doc-description">Изолированное пространство для приватных GitHub-репозиториев. Публичный каталог и Private Vault не должны смешивать индексы, метаданные или содержимое.</p><div class="vault-status-card"><div class="vault-status-icon">▣</div><div><strong>Подключение не настроено</strong><span>Текущая версия EKH работает как статический GitHub Pages site и не имеет серверного компонента авторизации.</span></div><span class="vault-state">LOCKED</span></div><div class="vault-actions"><a class="vault-action" href="https://github.com/settings/applications" target="_blank" rel="noopener noreferrer">GitHub OAuth applications ↗</a><a class="vault-action secondary" href="https://github.com/vitoldsvisvaldis-bit/engineering-knowledge-hub/blob/main/wiki/Private-vault.md" target="_blank" rel="noopener noreferrer">Vault architecture ↗</a></div><h2>Что требуется для подключения</h2><div class="vault-step-grid"><section class="vault-step"><b>01 · Identity</b><strong>GitHub App / OAuth</strong><p>Пользовательская авторизация с минимальными read-only permissions: Metadata и Contents.</p></section><section class="vault-step"><b>02 · Backend</b><strong>Credential boundary</strong><p>Секреты и access tokens хранятся только на сервере. Никаких токенов в HTML, JS или Pages artifacts.</p></section><section class="vault-step"><b>03 · Private index</b><strong>Isolated storage</strong><p>Отдельные private catalog, cache и search index с проверкой доступа на каждом запросе.</p></section><section class="vault-step"><b>04 · Audit</b><strong>Observable access</strong><p>Явные статусы подключения, срок действия сессии, ошибки доступа и журнал операций без утечки содержимого.</p></section></div><div class="callout"><div class="callout-title">Текущий статус</div><p>Private repository support — NOT IMPLEMENTED. Это не проблема прав доступа в текущем интерфейсе: публичный Pages deployment принципиально не может безопасно использовать токен, который хранится в браузере.</p></div><p>Следующий инженерный этап — отдельный backend для Private Vault. Его можно развернуть отдельно от публичного EKH, не меняя источник истины: GitHub.</p></article>';
+}
 function renderView(view){
- const labels={home:"Overview",notes:"Wiki notes",repositories:"Repositories",files:"Indexed files"};
+ closeMobilePanels();
+ const labels={home:"Overview",notes:"Wiki notes",repositories:"Repositories",files:"Indexed files",private:"Private Vault"};
  const t=createTab("view:"+view,labels[view]||"Overview","view",view);
- const html=view==="home"?renderHome():view==="repositories"?renderRepositories():view==="files"?renderFiles():renderNotes();
+ const html=view==="home"?renderHome():view==="repositories"?renderRepositories():view==="files"?renderFiles():view==="private"?renderPrivateVault():renderNotes();
  activateDocument(t,html,{type:"view",view},"Workspace view · "+(labels[view]||view));
  document.querySelectorAll(".nav-entry").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
 }
@@ -158,11 +187,11 @@ function closeSearch(){$("#search-overlay").hidden=true;$("#global-search").valu
 function openSearchResult(i){const x=state.searchMatches[i];if(!x)return;closeSearch();if(x.kind==="note")openNote(x.ref);else if(x.kind==="repository")openRepository(x.ref);else openFile(x.ref);}
 async function init(){
  try{
-  const [repos,files,rels]=await Promise.all([loadJSON("catalog/repositories.json?v=20261221-10"),loadJSON("catalog/files.json?v=20261221-10"),loadJSON("catalog/relationships.json?v=20261221-10").catch(()=>({relationships:[]}))]);
+  const [repos,files,rels]=await Promise.all([loadJSON("catalog/repositories.json?v=20261221-14"),loadJSON("catalog/files.json?v=20261221-14"),loadJSON("catalog/relationships.json?v=20261221-14").catch(()=>({relationships:[]}))]);
   if(!Array.isArray(repos.repositories)||!Array.isArray(files.files))throw new Error("Unexpected catalog schema");
   if(files.status!=="public-content-snapshot"||Number(files.content_files||0)<1)throw new Error("Public catalog has no validated content snapshots");
   state.repositories=repos.repositories;state.files=files.files;state.relationships=Array.isArray(rels.relationships)?rels.relationships:[];
-  const loaded=await Promise.all(NOTE_PATHS.map(async path=>{try{return {path,content:await loadText(path+"?v=20261221-10")};}catch(e){console.error("[EKH note]",path,e);return null;}}));
+  const loaded=await Promise.all(NOTE_PATHS.map(async path=>{try{return {path,content:await loadText(path+"?v=20261221-14")};}catch(e){console.error("[EKH note]",path,e);return null;}}));
   state.notes=loaded.filter(Boolean);renderNoteTree();renderRepoTree();buildSearchIndex();$("#file-count").textContent=state.files.length.toLocaleString();let initial=findNote("wiki/Start-here")||state.notes[0];try{const hash=decodeURIComponent(location.hash.slice(1));if(hash){const requested=findNote(hash);if(requested)initial=requested;}}catch(_){}if(initial)openNote(initial);else renderView("home");setStatus("Ready · "+repos.inventory_date+" catalog · "+files.content_files+" public snapshots");
  }catch(e){console.error("[EKH startup]",e);$("#document-content").innerHTML='<div class="fatal-state">Workspace initialization failed: '+esc(e.message)+'</div>';setStatus("Startup error · "+e.message);}
 }
@@ -174,8 +203,10 @@ document.addEventListener("click",event=>{
  const w=t.closest("[data-target]");if(w){openTarget(w.dataset.target);return;}
  const v=t.closest("[data-view]");if(v){renderView(v.dataset.view);return;}
  const g=t.closest("[data-toggle-repo]");if(g){const key=g.dataset.toggleRepo,child=[...document.querySelectorAll("[data-repo-children]")].find(x=>x.dataset.repoChildren===key);if(child){const open=child.classList.toggle("expanded");g.querySelector(".tree-toggle").textContent=open?"▾":"▸";}return;}
+ const pageScroll=t.closest("[data-scroll-page]");if(pageScroll){const pane=$("#document-content");pane.scrollTo({top:pageScroll.dataset.scrollPage==="top"?0:pane.scrollHeight,behavior:"smooth"});return;}
  const o=t.closest("[data-scroll-heading]");if(o){const h=document.getElementById(o.dataset.scrollHeading);if(h)h.scrollIntoView({behavior:"smooth",block:"start"});return;}
  const s=t.closest("[data-search-index]");if(s){openSearchResult(Number(s.dataset.searchIndex));return;}
+ const htmlMode=t.closest("[data-html-mode]");if(htmlMode){const preview=htmlMode.dataset.htmlMode==="preview";const frame=$("#html-preview-frame"),panel=$("#html-source-panel");if(frame&&panel){frame.hidden=!preview;panel.hidden=preview;document.querySelectorAll("[data-html-mode]").forEach(b=>b.classList.toggle("active",b===htmlMode));}return;}
  const c=t.closest("[data-close-tab]");if(c){event.stopPropagation();closeTab(c.dataset.closeTab);return;}
  const tab=t.closest("[data-activate-tab]");if(tab){activateTab(tab.dataset.activateTab);return;}
 });
@@ -195,4 +226,38 @@ $("#collapse-right").addEventListener("click",()=>document.body.classList.toggle
 $("#mobile-nav-toggle").addEventListener("click",()=>{$(".workspace").classList.toggle("mobile-nav-open");$(".workspace").classList.remove("mobile-overview-open");});
 $("#mobile-overview-toggle").addEventListener("click",()=>{$(".workspace").classList.toggle("mobile-overview-open");$(".workspace").classList.remove("mobile-nav-open");});
 $("#notes-refresh").addEventListener("click",()=>setStatus("Wiki notes are loaded from the deployed version. Reload the page to fetch updates."));
+ // Touch navigation: swipe across the document to move between open tabs.
+ const workspace=$(".workspace");
+ const notebook=$(".notebook");
+ function closeMobilePanels(){workspace.classList.remove("mobile-nav-open","mobile-overview-open");}
+ notebook.addEventListener("click",()=>{
+  if(workspace.classList.contains("mobile-nav-open")||workspace.classList.contains("mobile-overview-open"))closeMobilePanels();
+ },true);
+ workspace.addEventListener("click",e=>{if(e.target===workspace&&(workspace.classList.contains("mobile-nav-open")||workspace.classList.contains("mobile-overview-open")))closeMobilePanels();},true);
+ let swipeStart=null,lastSwipeAt=0;
+ const docPane=$("#document-content");
+ docPane.addEventListener("pointerdown",e=>{
+  if(e.pointerType!=="touch"||!window.matchMedia("(max-width: 620px)").matches)return;
+  if(e.target.closest("a,button,input,textarea,select,pre,code,table,iframe,svg,[contenteditable='true']"))return;
+  swipeStart={x:e.clientX,y:e.clientY};
+ },{passive:true});
+ docPane.addEventListener("pointerup",e=>{
+  if(!swipeStart)return;
+  const dx=e.clientX-swipeStart.x,dy=e.clientY-swipeStart.y;swipeStart=null;
+  if(Math.abs(dx)<64||Math.abs(dx)<Math.abs(dy)*1.35)return;
+  const current=state.tabs.findIndex(t=>t.id===state.activeId),next=current+(dx<0?1:-1);
+  if(current<0||next<0||next>=state.tabs.length)return;
+  lastSwipeAt=Date.now();activateTab(state.tabs[next].id);
+ },{passive:true});
+ docPane.addEventListener("pointercancel",()=>{swipeStart=null;},{passive:true});
+ docPane.addEventListener("click",e=>{
+  if(Date.now()-lastSwipeAt<450){e.preventDefault();e.stopPropagation();lastSwipeAt=0;}
+ },true);
+ const tabStrip=$("#tab-strip");
+ const tabObserver=new MutationObserver(()=>{
+  const active=tabStrip.querySelector(".tab.active");
+  if(active)active.scrollIntoView({block:"nearest",inline:"nearest",behavior:"smooth"});
+ });
+ tabObserver.observe(tabStrip,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
+
 init();
