@@ -101,10 +101,13 @@ try {
 
   for (const [path, expectedModule] of requiredModules) {
     await openRecord(path);
-    const activeModule = page.frameLocator("#html-preview-frame").locator(".module-tab.active");
     await page.frameLocator("#html-preview-frame")
       .locator('.module-tab.active[data-open-module="' + expectedModule + '"]')
       .waitFor({ timeout: 30000 });
+    await page.waitForFunction(() => {
+      const frame = document.querySelector("#html-preview-frame");
+      return frame && parseFloat(getComputedStyle(frame).height) > 520 && frame.style.maxHeight === "none";
+    }, null, { timeout: 30000 });
     const dimensions = await page.locator("#document-content").evaluate(element => ({
       scrollHeight: element.scrollHeight,
       clientHeight: element.clientHeight,
